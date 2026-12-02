@@ -14,7 +14,9 @@ export default {
     const [type, base64] = asset
     const headers = {
       'Content-Type': type,
-      'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate',
+      'Cache-Control': path.startsWith('/assets/') || type === 'font/woff2'
+        ? 'public, max-age=31536000, immutable'
+        : 'public, max-age=0, must-revalidate',
       'X-Content-Type-Options': 'nosniff',
     }
     if (path === '/index.html') {

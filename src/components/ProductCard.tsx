@@ -38,8 +38,8 @@ export default function ProductCard({ product, wishlist, toggleWishlist }: Wishl
         <div className="product-meta"><span>{product.category}</span>{product.rating && <ProductRating rating={product.rating} />}</div>
         <h3><ProductLink product={product}>{product.name}</ProductLink></h3>
         <ProductPrice product={product} />
-        <ProductLink product={product} className="product-action">View Product <ArrowUpRight size={15} aria-hidden="true" /></ProductLink>
       </div>
+      <ProductLink product={product} className="product-action">View Product <ArrowUpRight size={17} aria-hidden="true" /></ProductLink>
     </article>
   )
 }

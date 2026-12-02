@@ -28,7 +28,7 @@ export default function Account() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [ready, setReady] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<'submit' | 'signOut' | null>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
@@ -49,7 +49,7 @@ export default function Account() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setBusy(true)
+    setPending('submit')
     setError('')
     setMessage('')
     try {
@@ -77,12 +77,12 @@ export default function Account() {
       const canceled = reason instanceof Error && ('code' in reason || reason.name === 'NotAllowedError')
       setError(canceled ? 'The passkey prompt did not complete. Try again with your device or password manager.' : reason instanceof Error ? reason.message : 'Please try again.')
     } finally {
-      setBusy(false)
+      setPending(null)
     }
   }
 
   async function signOut() {
-    setBusy(true)
+    setPending('signOut')
     setError('')
     try {
       await accountRequest('logout', {})
@@ -92,7 +92,7 @@ export default function Account() {
     } catch {
       setError('Could not sign out. Please try again.')
     } finally {
-      setBusy(false)
+      setPending(null)
     }
   }
 
@@ -116,12 +116,15 @@ export default function Account() {
             )}
             {error && <p className="account-error" role="alert">{error}</p>}
             {message && <p className="account-success" role="status">{message}</p>}
-            <button className="button button-primary" type="submit" disabled={busy}>
-              {busy ? 'Please wait…' : account ? 'Save details' : registering ? 'Create account with a passkey' : 'Sign in with a passkey'}
+            <button className="button button-primary" type="submit" disabled={pending !== null}>
+              {pending === 'submit' ? <><span className="spinner" aria-hidden="true" />Please wait…</>
+                : account ? 'Save details' : registering ? 'Create account with a passkey' : 'Sign in with a passkey'}
             </button>
-            {account && <button className="button button-secondary" type="button" onClick={signOut} disabled={busy}>Sign out</button>}
+            {account && <button className="button button-secondary" type="button" onClick={signOut} disabled={pending !== null}>
+              {pending === 'signOut' ? <><span className="spinner" aria-hidden="true" />Signing out…</> : 'Sign out'}
+            </button>}
           </form>
-        ) : <p className="account-loading" role="status">Loading account…</p>}
+        ) : <p className="account-loading" role="status"><span className="spinner" aria-hidden="true" />Loading account…</p>}
         {!account && ready && (
           <div className="account-footer">
             <p>{registering ? 'Already registered?' : 'New to ZenKart?'} <Link to={registering ? '/account' : '/account?mode=register'} onClick={() => { setError(''); setMessage('') }}>{registering ? 'Sign in' : 'Create an account'}</Link></p>

@@ -41,7 +41,7 @@ function NavigationEffects() {
 
   useEffect(() => {
     if (section) document.getElementById(section)?.scrollIntoView()
-    else window.scrollTo(0, 0)
+    else window.scrollTo({ top: 0, behavior: 'instant' })
   }, [pathname, section, sectionVisit, mode])
 
   useEffect(() => {
