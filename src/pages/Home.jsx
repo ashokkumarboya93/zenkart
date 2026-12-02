@@ -1,17 +1,17 @@
-import { ArrowDown, ArrowRight, ArrowUpRight } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUpRight } from '../components/Icons.jsx'
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
-import Media from '../components/Media'
-import { ProductLink, ProductPrice, type WishlistProps } from '../components/ProductCard'
-import ProductGrid from '../components/ProductGrid'
-import { categories } from '../data/categories'
-import { products } from '../data/products'
-import { analyticsItem, trackEvent } from '../services/analytics'
+import { Link } from '../navigation.jsx'
+import Media from '../components/Media.jsx'
+import { ProductLink, ProductPrice } from '../components/ProductCard.jsx'
+import ProductGrid from '../components/ProductGrid.jsx'
+import { categories } from '../data/categories.js'
+import { products } from '../data/products.js'
+import { analyticsItem, trackEvent } from '../services/analytics.js'
 
 const featured = products.filter((product) => product.featured)
 const trending = products.filter((product) => product.trending)
 
-export default function Home(wishlistProps: WishlistProps) {
+export default function Home(wishlistProps) {
   useEffect(() => {
     trackEvent('view_item_list', { item_list_name: 'Trending', items: trending.map(analyticsItem) })
   }, [])
@@ -42,22 +42,6 @@ export default function Home(wishlistProps: WishlistProps) {
         </Link>
       </section>
 
-      {/* Category discovery */}
-      <section className="home-section" id="categories" aria-labelledby="category-title">
-        <div className="section-heading">
-          <h2 id="category-title">Explore Categories</h2>
-          <Link className="quiet-link" to="/explore">View all <ArrowUpRight size={17} aria-hidden="true" /></Link>
-        </div>
-        <div className="category-grid">
-          {categories.map(({ name, image }) => (
-            <Link className="category-card" key={name} to={`/explore?category=${name}`}>
-              <div className="category-image"><Media image={image} alt="" loading="lazy" /></div>
-              <span>{name}<ArrowUpRight size={16} aria-hidden="true" /></span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
       {/* Featured and trending catalogue lists */}
       <section className="home-section" aria-labelledby="featured-title">
         <div className="section-heading">
@@ -75,6 +59,21 @@ export default function Home(wishlistProps: WishlistProps) {
               <div><p>{product.category}</p><h3><ProductLink product={product}>{product.name}</ProductLink></h3><ProductPrice product={product} /></div>
               <ProductLink product={product} className="trending-open"><ArrowUpRight size={17} /><span className="sr-only">View {product.name}</span></ProductLink>
             </article>
+          ))}
+        </div>
+      </section>
+      {/* Category discovery */}
+      <section className="home-section" id="categories" aria-labelledby="category-title">
+        <div className="section-heading">
+          <h2 id="category-title">Explore Categories</h2>
+          <Link className="quiet-link" to="/explore">View all <ArrowUpRight size={17} aria-hidden="true" /></Link>
+        </div>
+        <div className="category-grid">
+          {categories.map(({ name, image }) => (
+            <Link className="category-card" key={name} to={`/explore?category=${name}`}>
+              <div className="category-image"><Media image={image} alt="" loading="lazy" /></div>
+              <span>{name}<ArrowUpRight size={16} aria-hidden="true" /></span>
+            </Link>
           ))}
         </div>
       </section>

@@ -1,34 +1,33 @@
-import { X } from 'lucide-react'
+import { X } from './components/Icons.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { Link, Route, Routes, useLocation } from 'react-router-dom'
-import Header from './components/Header'
-import Footer from './components/Footer'
-import Home from './pages/Home'
-import Explore from './pages/Explore'
-import About from './pages/About'
-import Account from './pages/Account'
-import ProductDetails from './pages/ProductDetails'
-import { type Product } from './data/products'
-import { analyticsConfigured, analyticsPage, hasAnalyticsConsent, productParameters, setAnalyticsConsent, trackEvent } from './services/analytics'
-import { personalization } from './services/personalization'
+import { Link, useLocation } from './navigation.jsx'
+import Header from './components/Header.jsx'
+import Footer from './components/Footer.jsx'
+import Home from './pages/Home.jsx'
+import Explore from './pages/Explore.jsx'
+import About from './pages/About.jsx'
+import Account from './pages/Account.jsx'
+import ProductDetails from './pages/ProductDetails.jsx'
+import { analyticsConfigured, analyticsPage, hasAnalyticsConsent, productParameters, setAnalyticsConsent, trackEvent } from './services/analytics.js'
+import { personalization } from './services/personalization.js'
 
-function readSaved(key: string): string[] {
+function readSaved(key) {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
-    return Array.isArray(saved) ? saved.filter((value): value is string => typeof value === 'string') : []
+    const saved = JSON.parse(localStorage.getItem(key) ?? '[]')
+    return Array.isArray(saved) ? saved.filter((value) => typeof value === 'string') : []
   } catch {
     return []
   }
 }
 
-function useSavedList(key: string) {
+function useSavedList(key) {
   const [ids, setIds] = useState(() => readSaved(key))
-  function toggle(id: string) {
+  function toggle(id) {
     const next = ids.includes(id) ? ids.filter((savedId) => savedId !== id) : [...ids, id]
     setIds(next)
     try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* Keep the list available for this visit. */ }
   }
-  return [ids, toggle] as const
+  return [ids, toggle]
 }
 
 // Navigation owns scrolling and page views. Query-only search and filter changes are kept on the same page.
@@ -55,16 +54,29 @@ function NavigationEffects() {
 }
 
 export default function App() {
+  const { pathname } = useLocation()
   const [wishlist, toggleSaved] = useSavedList('zenkart-wishlist')
   const [bag, toggleBag] = useSavedList('zenkart-bag')
   const [consent, setConsent] = useState(hasAnalyticsConsent)
-  const preferences = useRef<HTMLDialogElement>(null)
-  function toggleWishlist(product: Product) {
+  const preferences = useRef(null)
+  function toggleWishlist(product) {
     if (!wishlist.includes(product.id)) trackEvent('add_to_wishlist', productParameters(product))
     toggleSaved(product.id)
   }
 
   const wishlistProps = { wishlist, toggleWishlist }
+  const productMatch = pathname.match(/^\/product\/([^/]+)$/i)
+  let page
+  switch (pathname.toLowerCase()) {
+    case '/': page = <Home {...wishlistProps} />; break
+    case '/explore': page = <Explore {...wishlistProps} bag={bag} />; break
+    case '/about': page = <About />; break
+    case '/account': page = <Account />; break
+    default:
+      page = productMatch
+        ? <ProductDetails id={productMatch[1]} {...wishlistProps} bag={bag} toggleBag={(product) => toggleBag(product.id)} />
+        : <main id="main-content" className="shell interior"><div className="empty-state"><h1>Page unavailable</h1><Link className="button button-primary" to="/">Back to Home</Link></div></main>
+  }
 
   return (
     <>
@@ -76,14 +88,7 @@ export default function App() {
       }}>Skip to content</a>
       <NavigationEffects />
       <Header wishlistCount={wishlist.length} bagCount={bag.length} />
-      <Routes>
-        <Route path="/" element={<Home {...wishlistProps} />} />
-        <Route path="/explore" element={<Explore {...wishlistProps} bag={bag} />} />
-        <Route path="/product/:id" element={<ProductDetails {...wishlistProps} bag={bag} toggleBag={(product) => toggleBag(product.id)} />} />
-        <Route path="/about" element={<About />} />
-        <Route path="/account" element={<Account />} />
-        <Route path="*" element={<main id="main-content" className="shell interior"><div className="empty-state"><h1>Page unavailable</h1><Link className="button button-primary" to="/">Back to Home</Link></div></main>} />
-      </Routes>
+      {page}
       <Footer onPreferences={() => {
         setConsent(hasAnalyticsConsent())
         preferences.current?.showModal()

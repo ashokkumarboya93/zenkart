@@ -1,16 +1,13 @@
-import { ArrowLeft, ArrowUpRight, Check, Heart, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Check, Heart, ShoppingBag } from '../components/Icons.jsx'
 import { useEffect } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import Media from '../components/Media'
-import { ProductPrice, ProductRating, type WishlistProps } from '../components/ProductCard'
-import { products, type Product } from '../data/products'
-import { productParameters, trackEvent } from '../services/analytics'
-import { personalization } from '../services/personalization'
+import { Link } from '../navigation.jsx'
+import Media from '../components/Media.jsx'
+import { ProductPrice, ProductRating } from '../components/ProductCard.jsx'
+import { products } from '../data/products.js'
+import { productParameters, trackEvent } from '../services/analytics.js'
+import { personalization } from '../services/personalization.js'
 
-export default function ProductDetails({ wishlist, toggleWishlist, bag, toggleBag }: WishlistProps & {
-  bag: string[]; toggleBag: (product: Product) => void
-}) {
-  const { id } = useParams()
+export default function ProductDetails({ id, wishlist, toggleWishlist, bag, toggleBag }) {
   const product = products.find((item) => item.id === id)
   useEffect(() => {
     if (!product) return
@@ -27,7 +24,7 @@ export default function ProductDetails({ wishlist, toggleWishlist, bag, toggleBa
 
   const saved = wishlist.includes(product.id)
   const inBag = bag.includes(product.id)
-  function trackAffiliateClick(item: Product) {
+  function trackAffiliateClick(item) {
     const event = productParameters(item)
     trackEvent('affiliate_click', event)
     personalization.trackAffiliateClick(event)

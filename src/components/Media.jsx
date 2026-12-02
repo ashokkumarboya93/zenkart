@@ -1,8 +1,6 @@
-import { useState, type ImgHTMLAttributes } from 'react'
+import { useState } from 'react'
 
-type MediaProps = ImgHTMLAttributes<HTMLImageElement> & { image: string; alt: string }
-
-export default function Media({ image, alt, onLoad, onError, ...props }: MediaProps) {
+export default function Media({ image, alt, onLoad, onError, ...props }) {
   const [loadedImage, setLoadedImage] = useState('')
   const base = import.meta.env.BASE_URL + 'images/'
   const filename = image.includes('.') ? image : image + '.webp'

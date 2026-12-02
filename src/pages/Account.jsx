@@ -1,15 +1,9 @@
-import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser'
-import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser'
-import { ArrowUpRight, Fingerprint, UserRound } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { passkeysSupported, registerPasskey, authenticateWithPasskey } from '../services/passkeys.js'
+import { ArrowUpRight, Fingerprint, UserRound } from '../components/Icons.jsx'
+import { useEffect, useState } from 'react'
+import { Link, navigate, useSearchParams } from '../navigation.jsx'
 
-interface Profile {
-  name: string
-  email: string
-}
-
-async function accountRequest<T>(path: string, body?: object): Promise<T> {
+async function accountRequest(path, body) {
   const response = await fetch('/api/account/' + path, body === undefined ? undefined : {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -22,17 +16,16 @@ async function accountRequest<T>(path: string, body?: object): Promise<T> {
 
 export default function Account() {
   const [params] = useSearchParams()
-  const navigate = useNavigate()
   const registering = params.get('mode') === 'register'
-  const [account, setAccount] = useState<Profile | null>(null)
+  const [account, setAccount] = useState(null)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [ready, setReady] = useState(false)
-  const [pending, setPending] = useState<'submit' | 'signOut' | null>(null)
+  const [pending, setPending] = useState(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
-  function loadAccount(profile: Profile | null) {
+  function loadAccount(profile) {
     setAccount(profile)
     setName(profile?.name ?? '')
     setEmail(profile?.email ?? '')
@@ -40,37 +33,37 @@ export default function Account() {
 
   useEffect(() => {
     let active = true
-    accountRequest<{ account: Profile | null }>('profile')
+    accountRequest('profile')
       .then(({ account }) => { if (active) loadAccount(account) })
       .catch(() => { if (active) setError('Could not load your account. You can try again.') })
       .finally(() => { if (active) setReady(true) })
     return () => { active = false }
   }, [])
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event) {
     event.preventDefault()
     setPending('submit')
     setError('')
     setMessage('')
     try {
       if (account) {
-        const result = await accountRequest<{ account: Profile }>('profile', { name, email })
+        const result = await accountRequest('profile', { name, email })
         loadAccount(result.account)
         setMessage('Profile saved.')
         return
       }
 
-      if (!browserSupportsWebAuthn()) throw new Error('Open ZenKart in a browser that supports passkeys.')
+      if (!passkeysSupported()) throw new Error('Open ZenKart in a browser that supports passkeys.')
       if (registering) {
-        const { options } = await accountRequest<{ options: PublicKeyCredentialCreationOptionsJSON }>('register/options', { name, email })
-        const credential = await startRegistration({ optionsJSON: options })
-        const result = await accountRequest<{ account: Profile }>('register/verify', credential)
+        const { options } = await accountRequest('register/options', { name, email })
+        const credential = await registerPasskey(options)
+        const result = await accountRequest('register/verify', credential)
         loadAccount(result.account)
         setMessage('Your account is ready.')
       } else {
-        const { options } = await accountRequest<{ options: PublicKeyCredentialRequestOptionsJSON }>('login/options', {})
-        const credential = await startAuthentication({ optionsJSON: options })
-        const result = await accountRequest<{ account: Profile }>('login/verify', credential)
+        const { options } = await accountRequest('login/options', {})
+        const credential = await authenticateWithPasskey(options)
+        const result = await accountRequest('login/verify', credential)
         loadAccount(result.account)
       }
     } catch (reason) {

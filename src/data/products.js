@@ -1,26 +1,8 @@
-import type { Category } from './categories'
-
-export interface Product {
-  id: string
-  name: string
-  category: Category
-  price: number
-  originalPrice?: number
-  rating?: number
-  image: string
-  description: string
-  highlights: string[]
-  retailer: string
-  affiliateUrl: string
-  featured?: boolean
-  trending?: boolean
-}
-
-export const formatPrice = (price: number) =>
+export const formatPrice = (price) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(price)
 
 // Sample catalogue values and retailer search links for the static demo.
-const listing = (product: Omit<Product, 'image' | 'affiliateUrl' | 'retailer'>, store = 'Amazon India'): Product => ({
+const listing = (product, store = 'Amazon India') => ({
   ...product,
   image: product.id,
   retailer: store,

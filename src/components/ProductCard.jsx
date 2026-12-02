@@ -1,28 +1,23 @@
-import { ArrowUpRight, Heart, Star } from 'lucide-react'
-import { Link } from 'react-router-dom'
-import { formatPrice, type Product } from '../data/products'
-import { productParameters, trackEvent } from '../services/analytics'
-import Media from './Media'
+import { ArrowUpRight, Heart, Star } from './Icons.jsx'
+import { Link } from '../navigation.jsx'
+import { formatPrice } from '../data/products.js'
+import { productParameters, trackEvent } from '../services/analytics.js'
+import Media from './Media.jsx'
 
-export type WishlistProps = {
-  wishlist: string[]
-  toggleWishlist: (product: Product) => void
-}
-
-export function ProductPrice({ product }: { product: Product }) {
+export function ProductPrice({ product }) {
   return <div className="prices"><strong>{formatPrice(product.price)}</strong>{product.originalPrice && <del>{formatPrice(product.originalPrice)}</del>}</div>
 }
 
-export function ProductRating({ rating }: { rating: number }) {
+export function ProductRating({ rating }) {
   return <span className="rating" aria-label={`Sample rating ${rating} out of 5`}><Star size={13} fill="currentColor" aria-hidden="true" />{rating.toFixed(1)}</span>
 }
 
 // Links share the product route and tracking event across every product list.
-export function ProductLink({ product, children, className }: { product: Product; children: React.ReactNode; className?: string }) {
+export function ProductLink({ product, children, className }) {
   return <Link className={className} to={`/product/${product.id}`} onClick={() => trackEvent('select_item', productParameters(product))}>{children}</Link>
 }
 
-export default function ProductCard({ product, wishlist, toggleWishlist }: WishlistProps & { product: Product }) {
+export default function ProductCard({ product, wishlist, toggleWishlist }) {
   const saved = wishlist.includes(product.id)
   const discount = product.originalPrice && Math.round((1 - product.price / product.originalPrice) * 100)
   return (

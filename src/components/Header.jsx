@@ -1,7 +1,7 @@
-import { Heart, Menu, Search, ShoppingBag, UserRound, X } from 'lucide-react'
+import { Heart, Menu, Search, ShoppingBag, UserRound, X } from './Icons.jsx'
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import Media from './Media'
+import { Link, useLocation } from '../navigation.jsx'
+import Media from './Media.jsx'
 
 const navigation = [
   { to: '/', label: 'Home' },
@@ -11,7 +11,7 @@ const navigation = [
 ]
 
 // The same routes power the desktop navigation and mobile menu.
-export default function Header({ wishlistCount, bagCount }: { wishlistCount: number; bagCount: number }) {
+export default function Header({ wishlistCount, bagCount }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
   const categoriesOpen = location.pathname === '/' && new URLSearchParams(location.search).get('section') === 'categories'

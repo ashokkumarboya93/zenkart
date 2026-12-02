@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from '../navigation.jsx'
 
 export default function About() {
   return (

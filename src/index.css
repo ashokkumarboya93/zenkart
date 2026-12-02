@@ -1,5 +1,3 @@
-@import "tailwindcss";
-
 @font-face {
   font-family: "Plus Jakarta Sans";
   src: url("/fonts/plus-jakarta-sans-v12-latin.woff2") format("woff2");
@@ -18,7 +16,7 @@
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-@theme {
+:root {
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
   --color-ink: #111111;
   --color-muted: #656565;
@@ -26,14 +24,22 @@
   --color-surface: #fafafa;
 }
 
-@layer base {
-  html { scroll-padding-top: 95px; scroll-behavior: smooth; }
-  body { @apply bg-white font-sans text-ink antialiased; min-width: 290px; }
-  button, select { cursor: pointer; }
-  :focus-visible { outline: 2px solid #111; outline-offset: 4px; }
-  h1, h2 { word-spacing: .055em; }
-  p { line-height: 1.65; }
-}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-padding-top: 95px; scroll-behavior: smooth; font-family: var(--font-sans); line-height: 1.5; -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-width: 290px; background: #fff; color: var(--color-ink); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+h1, h2, h3, p, figure, ul { margin: 0; }
+h1, h2, h3 { font-size: inherit; font-weight: inherit; }
+h1, h2 { word-spacing: .055em; }
+p { line-height: 1.65; }
+ul { list-style: none; padding: 0; }
+a { color: inherit; text-decoration: none; }
+img, svg { display: block; vertical-align: middle; }
+img { max-width: 100%; height: auto; }
+button, input, select { margin: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; }
+button, select { cursor: pointer; }
+input::placeholder { color: color-mix(in srgb, currentColor 50%, transparent); }
+:focus-visible { outline: 2px solid #111; outline-offset: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 .shell { width: min(1296px, calc(100% - 112px)); margin-inline: auto; }
 .skip-link { position: fixed; z-index: 20; top: 12px; left: 12px; padding: 10px 16px; background: #fff; transform: translateY(-160%); }

@@ -1,8 +1,8 @@
-import { Link } from 'react-router-dom'
-import Media from './Media'
-import { categories } from '../data/categories'
+import { Link } from '../navigation.jsx'
+import Media from './Media.jsx'
+import { categories } from '../data/categories.js'
 
-export default function Footer({ onPreferences }: { onPreferences: () => void }) {
+export default function Footer({ onPreferences }) {
   return (
     <footer className="footer">
       <div className="shell">

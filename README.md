@@ -1,6 +1,6 @@
 # ZenKart
 
-ZenKart is a React, Vite and TypeScript storefront for discovering products and visiting retailer listings. Anyone can browse. Visitors can create an optional ZenKart account to save and edit their profile.
+ZenKart is a storefront built with HTML, plain CSS, and JavaScript with React. Anyone can browse. Visitors can create an optional ZenKart account to save and edit their profile. Vite builds the frontend, and the JavaScript Worker handles account verification and storage.
 
 ## Run locally
 
@@ -21,8 +21,8 @@ The account icon opens registration and sign-in. Accounts use passkeys and store
 
 ## Update the catalogue
 
-- Edit sample products, prices and retailer URLs in `src/data/products.ts`.
-- Edit category labels and images in `src/data/categories.ts`.
+- Edit sample products, prices and retailer URLs in `src/data/products.js`.
+- Edit category labels and images in `src/data/categories.js`.
 - Place images in `public/images/`. Images fall back to a shared placeholder when unavailable.
 
 Prices and ratings are illustrative. The Buy at Store buttons open retailer searches. Replace these with the product’s approved affiliate URL when available.
@@ -37,4 +37,4 @@ The watch photograph in the homepage hero was created with the built-in ImageGen
 
 Copy `.env.example` to `.env.local` and set `VITE_GA_MEASUREMENT_ID` to your approved Google Analytics 4 Measurement ID. Restart Vite or rebuild after changing it. Analytics stays off until a visitor saves consent in Analytics preferences in the footer. For a production GA4 property, review its Enhanced Measurement settings before enabling measurement. Search telemetry contains result counts only.
 
-`src/services/analytics.ts` owns GA4 script loading and event dispatch. `src/services/personalization.ts` exposes placeholders for the official Salesforce Marketing Cloud Personalization Web SDK.
+`src/services/analytics.js` owns GA4 script loading and event dispatch. `src/services/personalization.js` exposes placeholders for the official Salesforce Marketing Cloud Personalization Web SDK.

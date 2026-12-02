@@ -1,12 +1,11 @@
-import { ChevronDown, Heart, Search, ShoppingBag } from 'lucide-react'
+import { ChevronDown, Heart, Search, ShoppingBag } from '../components/Icons.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import type { WishlistProps } from '../components/ProductCard'
-import ProductGrid from '../components/ProductGrid'
-import { categories } from '../data/categories'
-import { products } from '../data/products'
-import { trackEvent } from '../services/analytics'
-import { personalization } from '../services/personalization'
+import { Link, useSearchParams } from '../navigation.jsx'
+import ProductGrid from '../components/ProductGrid.jsx'
+import { categories } from '../data/categories.js'
+import { products } from '../data/products.js'
+import { trackEvent } from '../services/analytics.js'
+import { personalization } from '../services/personalization.js'
 
 const sorts = [
   { value: 'featured', label: 'Featured' },
@@ -15,9 +14,9 @@ const sorts = [
   { value: 'rating', label: 'Highest Rated' },
 ]
 
-export default function Explore({ bag, ...wishlistProps }: WishlistProps & { bag: string[] }) {
+export default function Explore({ bag, ...wishlistProps }) {
   const [params, setParams] = useSearchParams()
-  const searchInput = useRef<HTMLInputElement>(null)
+  const searchInput = useRef(null)
   const category = categories.find(({ name }) => name === params.get('category'))?.name ?? 'All'
   const sort = sorts.find(({ value }) => value === params.get('sort'))?.value ?? 'featured'
   const [query, setQuery] = useState('')
@@ -76,7 +75,7 @@ export default function Explore({ bag, ...wishlistProps }: WishlistProps & { bag
     return () => window.clearTimeout(timer)
   }, [trimmedQuery, resultCount])
 
-  function updateFilter(key: string, value: string) {
+  function updateFilter(key, value) {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
     else next.delete(key)

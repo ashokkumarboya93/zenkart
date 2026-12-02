@@ -5,6 +5,4 @@ export const categories = [
   { name: 'Accessories', image: 'black-sunglasses' },
   { name: 'Lifestyle', image: 'backpack' },
   { name: 'Grooming', image: 'ck-one' },
-] as const
-
-export type Category = typeof categories[number]['name']
+]
