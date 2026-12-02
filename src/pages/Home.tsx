@@ -21,16 +21,25 @@ export default function Home(wishlistProps: WishlistProps) {
       {/* Hero */}
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
-          <h1 id="hero-title">Discover Better.<br /><span>Shop Smarter.</span></h1>
+          <h1 id="hero-title">
+            <span>Discover <br className="hero-break" />Better.</span>{' '}
+            <span className="hero-secondary-line">Shop Smarter.</span>
+          </h1>
           <p>Explore thoughtfully selected products, discover trending finds and find something worth adding to your everyday life.</p>
           <div className="hero-actions">
             <Link className="button button-primary" to="/explore">Explore Collection <ArrowRight size={17} aria-hidden="true" /></Link>
-            <Link className="button button-secondary" to="/?section=trending">Discover Trending <ArrowDown size={16} aria-hidden="true" /></Link>
+            <Link className="hero-trending" to="/?section=trending">Discover Trending <ArrowDown size={16} aria-hidden="true" /></Link>
           </div>
         </div>
-        <figure className="hero-media">
-          <Media image="hero" alt="Matte black headphones on a charcoal stone pedestal" fetchPriority="high" />
-        </figure>
+        <Link className="hero-feature" to="/explore?category=Watches" aria-label="Explore Watches">
+          <div className="hero-media">
+            <Media image="hero-watches" alt="Steel wristwatch resting diagonally on grooved graphite" fetchPriority="high" />
+          </div>
+          <span className="hero-feature-caption">
+            Explore Watches
+            <span className="hero-feature-icon"><ArrowUpRight size={19} aria-hidden="true" /></span>
+          </span>
+        </Link>
       </section>
 
       {/* Category discovery */}
