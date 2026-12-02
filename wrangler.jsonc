@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zenkart-local",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-11-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "zenkart-local",
+      "database_id": "bcf835fe-c587-44b5-8259-356ce854bf22",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}

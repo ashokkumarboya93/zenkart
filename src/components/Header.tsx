@@ -1,4 +1,4 @@
-import { Heart, Menu, Search, ShoppingBag, X } from 'lucide-react'
+import { Heart, Menu, Search, ShoppingBag, UserRound, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import Media from './Media'
@@ -38,6 +38,7 @@ export default function Header({ wishlistCount, bagCount }: { wishlistCount: num
           <Link to="/explore?saved=bag" className="icon-button" aria-current={saved === 'bag' ? 'page' : undefined} aria-label={`Shopping bag (${bagCount})`} onClick={() => setMenuOpen(false)}>
             <ShoppingBag />{bagCount > 0 && <span className="count-dot">{bagCount}</span>}
           </Link>
+          <Link to="/account" className="icon-button account-link" aria-current={location.pathname === '/account' ? 'page' : undefined} aria-label="ZenKart account" onClick={() => setMenuOpen(false)}><UserRound /></Link>
           <button className="icon-button menu-button" type="button" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-controls="main-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
             {menuOpen ? <X /> : <Menu />}
           </button>

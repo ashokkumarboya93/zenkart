@@ -1,5 +1,7 @@
 node_modules
 dist
+.wrangler
+.zenkart-build
 .env*
 !.env.example
 Minimalist ZENKART Wordmark.png

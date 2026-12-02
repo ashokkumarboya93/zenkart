@@ -5,22 +5,30 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "build": "tsc --noEmit && vite build --outDir .zenkart-build && node scripts/build-worker.mjs",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "preview": "wrangler dev --local"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/server": "^14.1.0",
     "lucide-react": "latest",
     "react": "^19",
     "react-dom": "^19",
     "react-router-dom": "^7"
+  },
+  "overrides": {
+    "miniflare": { "ws": "^8.23.1" }
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^5",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vite": "^7"
+    "vite": "^7",
+    "wrangler": "^4.170.0"
   }
 }

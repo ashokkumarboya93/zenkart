@@ -6,6 +6,7 @@ import Footer from './components/Footer'
 import Home from './pages/Home'
 import Explore from './pages/Explore'
 import About from './pages/About'
+import Account from './pages/Account'
 import ProductDetails from './pages/ProductDetails'
 import { type Product } from './data/products'
 import { analyticsConfigured, analyticsPage, hasAnalyticsConsent, productParameters, setAnalyticsConsent, trackEvent } from './services/analytics'
@@ -44,6 +45,7 @@ function NavigationEffects() {
   }, [pathname, section, sectionVisit, mode])
 
   useEffect(() => {
+    if (pathname === '/account') return
     const page = analyticsPage()
     trackEvent('page_view', page)
     personalization.trackPageView(page)
@@ -79,6 +81,7 @@ export default function App() {
         <Route path="/explore" element={<Explore {...wishlistProps} bag={bag} />} />
         <Route path="/product/:id" element={<ProductDetails {...wishlistProps} bag={bag} toggleBag={(product) => toggleBag(product.id)} />} />
         <Route path="/about" element={<About />} />
+        <Route path="/account" element={<Account />} />
         <Route path="*" element={<main id="main-content" className="shell interior"><div className="empty-state"><h1>Page unavailable</h1><Link className="button button-primary" to="/">Back to Home</Link></div></main>} />
       </Routes>
       <Footer onPreferences={() => {

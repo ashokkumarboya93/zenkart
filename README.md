@@ -1,16 +1,23 @@
 # ZenKart
 
-ZenKart is a static React, Vite and TypeScript demo for discovering products and visiting retailer listings.
+ZenKart is a React, Vite and TypeScript storefront for discovering products and visiting retailer listings. Anyone can browse. Visitors can create an optional ZenKart account to save and edit their profile.
 
 ## Run locally
 
 ```sh
 npm install
-npm run dev
 npm run build
+npm run db:local
+npm run preview
 ```
 
-Use `npm run preview` to serve the production build in `dist/`. The app uses hash routes, so product links work on static hosts without a route rewrite. Wishlist and shopping bag selections are stored in the visitor’s browser.
+Open the preview at `http://localhost:8787`. Wrangler runs the same Worker and account API locally with a separate D1 database. Rebuild after edits. Use `npm run dev` for Vite's live storefront preview when working on layout and product browsing. Wishlist and shopping bag selections are stored in the visitor’s browser.
+
+## Accounts
+
+The account icon opens registration and sign-in. Accounts use passkeys and store a name and optional email address. The email is a profile detail. Sign-in uses the passkey saved in the visitor’s device or password manager. Passkeys created on localhost are separate from passkeys created on the hosted site. This release has no email verification or recovery flow.
+
+`worker/account.js` handles passkey verification and account sessions. `drizzle/` contains the D1 schema migrations. The storefront stays public and only the signed-in visitor can view or edit their profile.
 
 ## Update the catalogue
 
