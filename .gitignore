@@ -4,4 +4,3 @@ dist
 .zenkart-build
 .env*
 !.env.example
-Minimalist ZENKART Wordmark.png
