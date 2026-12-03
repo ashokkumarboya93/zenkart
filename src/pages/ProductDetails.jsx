@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowUpRight, Check, Heart, ShoppingBag } from '../component
 import { useEffect } from 'react'
 import { Link } from '../navigation.jsx'
 import Media from '../components/Media.jsx'
+import ProductGrid from '../components/ProductGrid.jsx'
 import { ProductPrice, ProductRating } from '../components/ProductCard.jsx'
 import { products, productResolverData, salesforceProduct } from '../data/products.js'
 import { productParameters, trackEvent, trackSalesforceAction } from '../services/analytics.js'
@@ -21,6 +22,7 @@ export default function ProductDetails({ id, wishlist, toggleWishlist, bag, togg
   )
 
   const saved = wishlist.includes(product.id)
+  const related = products.filter((item) => item.id !== product.id && item.category === product.category).slice(0, 4)
   const inBag = bag.includes(product.id)
   function trackAffiliateClick(item) {
     const event = productParameters(item)
@@ -54,6 +56,12 @@ export default function ProductDetails({ id, wishlist, toggleWishlist, bag, togg
           <p className="detail-disclosure">Some links may earn ZenKart a commission at no additional cost to you.</p>
         </section>
       </div>
+      {related.length > 0 && (
+        <section id="pdp-related-products" data-content-zone="pdp_related_products" className="home-section" aria-labelledby="related-title">
+          <div className="section-heading"><h2 id="related-title">Related products</h2></div>
+          <ProductGrid products={related} listName="Related products" wishlist={wishlist} toggleWishlist={toggleWishlist} related />
+        </section>
+      )}
     </main>
   )
 }

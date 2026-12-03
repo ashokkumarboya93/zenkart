@@ -200,7 +200,10 @@ export function trackSalesforcePage({ url, type, product }) {
     }
 
     // Invoke both sends on this route. A slow network request must not postpone its product event.
-    const events = [sdk.sendEvent(customInteraction('Page View', { pageType: type, pageUrl: url }))]
+    const context = { pageType: type, pageUrl: url }
+    const events = [sdk.sendEvent(customInteraction('Page View', context))]
+    const pageEvent = { home: 'Home Page View', explore: 'Product Listing View', shoppingBag: 'View Bag' }[type]
+    if (pageEvent) events.push(sdk.sendEvent(customInteraction(pageEvent, context)))
     if (product) {
       const { productId, productName, productCategory, price, currency, productUrl } = salesforceProduct(product)
       events.push(sdk.sendEvent({ interaction: {

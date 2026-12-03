@@ -117,7 +117,7 @@ export default function Explore({ bag, ...wishlistProps }) {
           <button key={name} type="button" aria-pressed={category === name} onClick={() => updateFilter('category', name === 'All' ? '' : name)}>{name}</button>
         ))}
       </div>
-      <p className="result-count" role="status">{resultCount} {resultCount === 1 ? 'product' : 'products'}</p>
+      <p className="result-count" role="status" data-sf-result-count={resultCount}>{resultCount} {resultCount === 1 ? 'product' : 'products'}</p>
       {matches.length > 0 ? <ProductGrid products={matches} listName={title} {...wishlistProps} /> : (
         <section className="empty-state">
           {saved === 'wishlist' ? <Heart /> : saved === 'bag' ? <ShoppingBag /> : <Search />}

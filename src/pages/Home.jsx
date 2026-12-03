@@ -19,7 +19,7 @@ export default function Home(wishlistProps) {
   return (
     <main id="main-content" className="shell home">
       {/* Hero */}
-      <section className="hero" aria-labelledby="hero-title">
+      <section id="home-hero-banner" data-content-zone="home_hero_banner" className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
           <h1 id="hero-title">
             <span>Discover <br className="hero-break" />Better.</span>{' '}
@@ -43,7 +43,7 @@ export default function Home(wishlistProps) {
       </section>
 
       {/* Featured and trending catalogue lists */}
-      <section className="home-section" aria-labelledby="featured-title">
+      <section id="home-featured-products" data-content-zone="home_featured_products" className="home-section" aria-labelledby="featured-title">
         <div className="section-heading">
           <div><h2 id="featured-title">Selected For You</h2><p>Discover products worth exploring.</p></div>
           <Link className="quiet-link" to="/explore">Shop the edit <ArrowUpRight size={17} aria-hidden="true" /></Link>
