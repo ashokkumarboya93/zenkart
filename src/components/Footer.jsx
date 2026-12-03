@@ -26,7 +26,7 @@ export default function Footer({ onPreferences }) {
             <Link to="/about">About</Link>
             <Link to="/about?section=contact">Contact</Link>
             <Link to="/about?section=affiliate">Affiliate disclosure</Link>
-            <button className="text-button" type="button" onClick={onPreferences}>Analytics preferences</button>
+            <button id="consent-settings-footer" className="text-button" type="button" onClick={onPreferences}>Cookie Settings</button>
           </div>
         </div>
         <div className="footer-bottom">

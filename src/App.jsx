@@ -10,7 +10,7 @@ import Account from './pages/Account.jsx'
 import ProductDetails from './pages/ProductDetails.jsx'
 import { products, salesforceProduct } from './data/products.js'
 import {
-  analyticsConfigured, analyticsPage, getSalesforceConsent, hasAnalyticsConsent,
+  analyticsPage, getSalesforceConsent, hasAnalyticsConsent, hasSavedCookiePreferences, rememberCookiePreferences,
   productParameters, setAnalyticsConsent, setSalesforceConsent, subscribeSalesforceConsent, trackEvent,
   trackSalesforceAction, trackSalesforceBag, trackSalesforcePage,
 } from './services/analytics.js'
@@ -87,6 +87,7 @@ export default function App() {
   const [wishlist, toggleSaved] = useSavedList('zenkart-wishlist')
   const [bag, toggleBag] = useSavedList('zenkart-bag')
   const [consent, setConsent] = useState(hasAnalyticsConsent)
+  const [showCookieBanner, setShowCookieBanner] = useState(() => !hasSavedCookiePreferences())
   const [salesforceDraft, setSalesforceDraft] = useState(getSalesforceConsent)
   const [salesforceTracking, setSalesforceTracking] = useState(() => getSalesforceConsent().tracking)
   const preferences = useRef(null)
@@ -105,10 +106,17 @@ export default function App() {
     toggleBag(product.id)
     trackSalesforceBag(product, added)
   }
-  function savePreferences() {
-    setAnalyticsConsent(consent)
-    setSalesforceConsent(salesforceDraft)
-    setSalesforceTracking(salesforceDraft.tracking)
+  function savePreferences(analytics, salesforce) {
+    setAnalyticsConsent(analytics)
+    setSalesforceConsent(salesforce)
+    setSalesforceTracking(salesforce.tracking)
+    rememberCookiePreferences()
+    setShowCookieBanner(false)
+  }
+  function openPreferences() {
+    setConsent(hasAnalyticsConsent())
+    setSalesforceDraft(getSalesforceConsent())
+    preferences.current?.showModal()
   }
 
   const wishlistProps = { wishlist, toggleWishlist }
@@ -136,27 +144,38 @@ export default function App() {
       <NavigationEffects salesforceTracking={salesforceTracking} />
       <Header wishlistCount={wishlist.length} bagCount={bag.length} />
       {page}
-      <Footer onPreferences={() => {
-        setConsent(hasAnalyticsConsent())
-        setSalesforceDraft(getSalesforceConsent())
-        preferences.current?.showModal()
-      }} />
+      <Footer onPreferences={openPreferences} />
+      {showCookieBanner && (
+        <aside className="cookie-banner" aria-labelledby="cookie-title">
+          <div>
+            <h2 id="cookie-title">Your Privacy Matters</h2>
+            <p>We use cookies and similar technologies to understand website activity and improve your shopping experience. You can choose whether to allow optional personalization tracking.</p>
+          </div>
+          <div className="cookie-actions">
+            <button id="consent-accept-all" className="button button-primary" type="button" onClick={() => savePreferences(true, { tracking: true, profile: getSalesforceConsent().profile })}>Accept All</button>
+            <button id="consent-reject-optional" className="button button-secondary" type="button" onClick={() => savePreferences(false, { tracking: false, profile: false })}>Reject Optional Cookies</button>
+            <button id="consent-manage-preferences" className="button button-secondary" type="button" onClick={openPreferences}>Manage Preferences</button>
+          </div>
+        </aside>
+      )}
       <dialog className="preferences" ref={preferences} aria-labelledby="preferences-title">
         <form method="dialog">
-          <div className="dialog-heading"><h2 id="preferences-title">Analytics preferences</h2><button className="icon-button" aria-label="Close preferences"><X size={20} /></button></div>
-          <p>{analyticsConfigured ? 'Allow anonymous measurement of how visitors browse and use ZenKart.' : 'Analytics is currently unconfigured. You can still choose and save your preference.'}</p>
-          <label className="consent-choice"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /> Allow analytics</label>
+          <div className="dialog-heading"><h2 id="preferences-title">Cookie Settings</h2><button className="icon-button" aria-label="Close preferences"><X size={20} /></button></div>
+          <p><strong>Essential Cookies · Always Active</strong><br />Keep basic features such as sign-in and saved shopping items working.</p>
+          <label className="consent-choice"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /> Analytics Cookies</label>
+          <p>Help us understand how visitors use ZenKart through Google Analytics.</p>
           <label className="consent-choice"><input type="checkbox" checked={salesforceDraft.tracking} onChange={(event) => {
             const tracking = event.target.checked
             setSalesforceDraft((draft) => ({ tracking, profile: tracking && draft.profile }))
-          }} /> Allow Salesforce personalization</label>
+          }} /> Personalization Cookies</label>
+          <p>Allow Salesforce to use browsing and shopping activity for personalization.</p>
           {salesforceDraft.tracking && (
             <label className="consent-choice"><input type="checkbox" checked={salesforceDraft.profile} onChange={(event) => {
               const profile = event.target.checked
               setSalesforceDraft((draft) => ({ ...draft, profile }))
             }} /> Share my account name and email with Salesforce</label>
           )}
-          <button className="button button-primary" onClick={savePreferences}>Save preferences</button>
+          <button id="consent-save-preferences" className="button button-primary" onClick={() => savePreferences(consent, salesforceDraft)}>Save preferences</button>
         </form>
       </dialog>
     </>

@@ -79,6 +79,18 @@ export function productParameters(product) {
 
 /* Salesforce Website Connector. GA4 above uses its own consent and event payloads. */
 const salesforceConsentKey = 'zenkart-salesforce-consent'
+const cookieDecisionKey = 'zenkart-cookie-preferences-saved-at'
+
+export function hasSavedCookiePreferences() {
+  try {
+    return Boolean(localStorage.getItem(cookieDecisionKey)
+      || (localStorage.getItem(consentKey) && localStorage.getItem(salesforceConsentKey)))
+  } catch { return false }
+}
+
+export function rememberCookiePreferences() {
+  try { localStorage.setItem(cookieDecisionKey, new Date().toISOString()) } catch { /* The current tab still keeps its choices. */ }
+}
 let savedSalesforceConsent = readSalesforceConsent()
 let consentRevision = 0
 let sdkWait
