@@ -1,5 +1,5 @@
 import { X } from './components/Icons.jsx'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation } from './navigation.jsx'
 import Header from './components/Header.jsx'
 import Footer from './components/Footer.jsx'
@@ -8,8 +8,12 @@ import Explore from './pages/Explore.jsx'
 import About from './pages/About.jsx'
 import Account from './pages/Account.jsx'
 import ProductDetails from './pages/ProductDetails.jsx'
-import { analyticsConfigured, analyticsPage, hasAnalyticsConsent, productParameters, setAnalyticsConsent, trackEvent } from './services/analytics.js'
-import { personalization } from './services/personalization.js'
+import { products, salesforceProduct } from './data/products.js'
+import {
+  analyticsConfigured, analyticsPage, getSalesforceConsent, hasAnalyticsConsent,
+  productParameters, setAnalyticsConsent, setSalesforceConsent, subscribeSalesforceConsent, trackEvent,
+  trackSalesforceAction, trackSalesforceBag, trackSalesforcePage,
+} from './services/analytics.js'
 
 function readSaved(key) {
   try {
@@ -31,12 +35,38 @@ function useSavedList(key) {
 }
 
 // Navigation owns scrolling and page views. Query-only search and filter changes are kept on the same page.
-function NavigationEffects() {
+function NavigationEffects({ salesforceTracking }) {
   const { pathname, search, key } = useLocation()
   const params = new URLSearchParams(search)
   const section = params.get('section')
   const sectionVisit = section ? key : null
-  const mode = params.get('saved') ?? params.get('collection')
+  const saved = params.get('saved')
+  const mode = saved ?? params.get('collection')
+  const productId = pathname.match(/^\/product\/([^/]+)$/i)?.[1]
+  const product = products.find(({ id }) => id === productId)
+  const pagePath = pathname.toLowerCase()
+  const pageType = product ? 'productDetail' : pagePath === '/' ? 'home'
+    : pagePath === '/about' ? 'about' : pagePath === '/account' ? 'account'
+    : pagePath === '/explore'
+      ? (saved === 'wishlist' ? 'wishlist' : saved === 'bag' ? 'shoppingBag' : 'explore')
+      : ''
+  const pageQuery = pageType === 'wishlist' ? '?saved=wishlist'
+    : pageType === 'shoppingBag' ? '?saved=bag'
+    : pageType === 'explore' && params.get('collection') === 'everyday' ? '?collection=everyday'
+    : ''
+  const pageUrl = pageType
+    ? new URL('#' + (product ? '/product/' + product.id : pagePath) + pageQuery, window.location.origin + window.location.pathname).href
+    : ''
+
+  // Builder resolvers can read these after React commits each hash route.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.sfPageType = pageType
+    document.documentElement.dataset.sfPageUrl = pageUrl
+  }, [pageType, pageUrl])
+
+  useEffect(() => {
+    if (salesforceTracking) trackSalesforcePage({ url: pageUrl, type: pageType, product })
+  }, [salesforceTracking, pageType, pageUrl, product])
 
   useEffect(() => {
     if (section) document.getElementById(section)?.scrollIntoView()
@@ -47,7 +77,6 @@ function NavigationEffects() {
     if (pathname === '/account') return
     const page = analyticsPage()
     trackEvent('page_view', page)
-    personalization.trackPageView(page)
   }, [pathname, mode])
 
   return null
@@ -58,10 +87,28 @@ export default function App() {
   const [wishlist, toggleSaved] = useSavedList('zenkart-wishlist')
   const [bag, toggleBag] = useSavedList('zenkart-bag')
   const [consent, setConsent] = useState(hasAnalyticsConsent)
+  const [salesforceDraft, setSalesforceDraft] = useState(getSalesforceConsent)
+  const [salesforceTracking, setSalesforceTracking] = useState(() => getSalesforceConsent().tracking)
   const preferences = useRef(null)
+  useEffect(() => subscribeSalesforceConsent((choice) => {
+    setSalesforceTracking(choice.tracking)
+    setSalesforceDraft(choice)
+  }), [])
   function toggleWishlist(product) {
-    if (!wishlist.includes(product.id)) trackEvent('add_to_wishlist', productParameters(product))
+    const added = !wishlist.includes(product.id)
+    if (added) trackEvent('add_to_wishlist', productParameters(product))
     toggleSaved(product.id)
+    trackSalesforceAction(added ? 'Wishlist Add' : 'Wishlist Remove', salesforceProduct(product))
+  }
+  function changeBag(product) {
+    const added = !bag.includes(product.id)
+    toggleBag(product.id)
+    trackSalesforceBag(product, added)
+  }
+  function savePreferences() {
+    setAnalyticsConsent(consent)
+    setSalesforceConsent(salesforceDraft)
+    setSalesforceTracking(salesforceDraft.tracking)
   }
 
   const wishlistProps = { wishlist, toggleWishlist }
@@ -74,7 +121,7 @@ export default function App() {
     case '/account': page = <Account />; break
     default:
       page = productMatch
-        ? <ProductDetails id={productMatch[1]} {...wishlistProps} bag={bag} toggleBag={(product) => toggleBag(product.id)} />
+        ? <ProductDetails id={productMatch[1]} {...wishlistProps} bag={bag} toggleBag={changeBag} />
         : <main id="main-content" className="shell interior"><div className="empty-state"><h1>Page unavailable</h1><Link className="button button-primary" to="/">Back to Home</Link></div></main>
   }
 
@@ -86,11 +133,12 @@ export default function App() {
         main?.setAttribute('tabindex', '-1')
         main?.focus()
       }}>Skip to content</a>
-      <NavigationEffects />
+      <NavigationEffects salesforceTracking={salesforceTracking} />
       <Header wishlistCount={wishlist.length} bagCount={bag.length} />
       {page}
       <Footer onPreferences={() => {
         setConsent(hasAnalyticsConsent())
+        setSalesforceDraft(getSalesforceConsent())
         preferences.current?.showModal()
       }} />
       <dialog className="preferences" ref={preferences} aria-labelledby="preferences-title">
@@ -98,7 +146,17 @@ export default function App() {
           <div className="dialog-heading"><h2 id="preferences-title">Analytics preferences</h2><button className="icon-button" aria-label="Close preferences"><X size={20} /></button></div>
           <p>{analyticsConfigured ? 'Allow anonymous measurement of how visitors browse and use ZenKart.' : 'Analytics is currently unconfigured. You can still choose and save your preference.'}</p>
           <label className="consent-choice"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /> Allow analytics</label>
-          <button className="button button-primary" onClick={() => setAnalyticsConsent(consent)}>Save preferences</button>
+          <label className="consent-choice"><input type="checkbox" checked={salesforceDraft.tracking} onChange={(event) => {
+            const tracking = event.target.checked
+            setSalesforceDraft((draft) => ({ tracking, profile: tracking && draft.profile }))
+          }} /> Allow Salesforce personalization</label>
+          {salesforceDraft.tracking && (
+            <label className="consent-choice"><input type="checkbox" checked={salesforceDraft.profile} onChange={(event) => {
+              const profile = event.target.checked
+              setSalesforceDraft((draft) => ({ ...draft, profile }))
+            }} /> Share my account name and email with Salesforce</label>
+          )}
+          <button className="button button-primary" onClick={savePreferences}>Save preferences</button>
         </form>
       </dialog>
     </>

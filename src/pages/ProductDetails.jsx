@@ -3,9 +3,8 @@ import { useEffect } from 'react'
 import { Link } from '../navigation.jsx'
 import Media from '../components/Media.jsx'
 import { ProductPrice, ProductRating } from '../components/ProductCard.jsx'
-import { products } from '../data/products.js'
-import { productParameters, trackEvent } from '../services/analytics.js'
-import { personalization } from '../services/personalization.js'
+import { products, productResolverData, salesforceProduct } from '../data/products.js'
+import { productParameters, trackEvent, trackSalesforceAction } from '../services/analytics.js'
 
 export default function ProductDetails({ id, wishlist, toggleWishlist, bag, toggleBag }) {
   const product = products.find((item) => item.id === id)
@@ -13,7 +12,6 @@ export default function ProductDetails({ id, wishlist, toggleWishlist, bag, togg
     if (!product) return
     const event = productParameters(product)
     trackEvent('view_item', event)
-    personalization.trackProductView(event)
   }, [product])
 
   if (!product) return (
@@ -27,11 +25,11 @@ export default function ProductDetails({ id, wishlist, toggleWishlist, bag, togg
   function trackAffiliateClick(item) {
     const event = productParameters(item)
     trackEvent('affiliate_click', event)
-    personalization.trackAffiliateClick(event)
+    trackSalesforceAction('Affiliate Click', { ...salesforceProduct(item), retailer: item.retailer })
   }
 
   return (
-    <main id="main-content" className="shell interior product-detail">
+    <main id="main-content" className="shell interior product-detail" {...productResolverData(product)}>
       <Link to="/explore" className="back-link"><ArrowLeft size={17} /> Explore Products</Link>
       <div className="detail-grid">
         <div className="detail-image"><Media image={product.image} alt={product.name} /></div>
@@ -44,11 +42,11 @@ export default function ProductDetails({ id, wishlist, toggleWishlist, bag, togg
           <ul className="highlights">{product.highlights.map((highlight) => <li key={highlight}><Check size={16} aria-hidden="true" />{highlight}</li>)}</ul>
           <p className="retailer">Retailer <strong>{product.retailer}</strong></p>
           <div className="detail-actions">
-            <a className="button button-primary" href={product.affiliateUrl} target="_blank" rel="noopener noreferrer sponsored" onClick={() => trackAffiliateClick(product)}>Buy at Store <ArrowUpRight size={18} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>
-            <button className="button button-secondary" type="button" aria-pressed={saved} onClick={() => toggleWishlist(product)}>
+            <a className="button button-primary" data-sf-action="affiliateClick" href={product.affiliateUrl} target="_blank" rel="noopener noreferrer sponsored" onClick={() => trackAffiliateClick(product)}>Buy at Store <ArrowUpRight size={18} aria-hidden="true" /><span className="sr-only"> (opens in a new tab)</span></a>
+            <button className="button button-secondary" type="button" data-sf-action={saved ? 'wishlistRemove' : 'wishlistAdd'} aria-pressed={saved} onClick={() => toggleWishlist(product)}>
               <Heart size={18} fill={saved ? 'currentColor' : 'none'} />{saved ? 'Wishlisted' : 'Wishlist'}
             </button>
-            <button className="button button-secondary" type="button" aria-pressed={inBag} onClick={() => toggleBag(product)}>
+            <button className="button button-secondary" type="button" data-sf-action={inBag ? 'bagRemove' : 'bagAdd'} aria-pressed={inBag} onClick={() => toggleBag(product)}>
               <ShoppingBag size={18} fill={inBag ? 'currentColor' : 'none'} />{inBag ? 'Remove from Bag' : 'Save to Bag'}
             </button>
           </div>

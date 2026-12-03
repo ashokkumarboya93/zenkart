@@ -4,8 +4,7 @@ import { Link, useSearchParams } from '../navigation.jsx'
 import ProductGrid from '../components/ProductGrid.jsx'
 import { categories } from '../data/categories.js'
 import { products } from '../data/products.js'
-import { trackEvent } from '../services/analytics.js'
-import { personalization } from '../services/personalization.js'
+import { trackEvent, trackSalesforceAction } from '../services/analytics.js'
 
 const sorts = [
   { value: 'featured', label: 'Featured' },
@@ -54,7 +53,7 @@ export default function Explore({ bag, ...wishlistProps }) {
   useEffect(() => {
     if (category === 'All') return
     trackEvent('select_category', { category })
-    personalization.trackCategoryView({ category })
+    trackSalesforceAction('Category View', { productCategory: category })
   }, [category])
 
   const resultCount = matches.length
@@ -64,13 +63,17 @@ export default function Explore({ bag, ...wishlistProps }) {
       lastSearch.current = ''
       return
     }
-    // Send result counts only. Free-text input may contain personal information.
+    // GA4 receives only the result count. Salesforce receives catalogue-matching
+    // terms only, since unrestricted search input can include personal details.
     const timer = window.setTimeout(() => {
       if (lastSearch.current === trimmedQuery) return
       lastSearch.current = trimmedQuery
       const event = { result_count: resultCount }
       trackEvent('search', event)
-      personalization.trackSearch(event)
+      trackSalesforceAction('Search', {
+        resultCount,
+        ...(resultCount > 0 && { searchKeyword: trimmedQuery }),
+      })
     }, 450)
     return () => window.clearTimeout(timer)
   }, [trimmedQuery, resultCount])
@@ -90,12 +93,15 @@ export default function Explore({ bag, ...wishlistProps }) {
   }
 
   return (
-    <main id="main-content" className="shell interior explore">
+    <main id="main-content" className="shell interior explore" data-sf-category={category === 'All' ? undefined : category}
+      data-sf-bag-items={saved === 'bag' ? JSON.stringify(
+        products.filter((product) => bag.includes(product.id)).map(({ id, price }) => ({ productId: id, quantity: 1, price, currency: 'INR' })),
+      ) : undefined}>
       <header className="page-heading"><h1>{title}</h1><p>{subtitle}</p></header>
       <div className="explore-controls">
         <form className="search-box" role="search" onSubmit={(event) => event.preventDefault()}>
           <Search size={19} aria-hidden="true" />
-          <input ref={searchInput} type="search" aria-label="Search products by name or category" placeholder="Search products or categories" value={query} maxLength={100}
+          <input ref={searchInput} type="search" data-sf-search="catalogue" aria-label="Search products by name or category" placeholder="Search products or categories" value={query} maxLength={100}
             onChange={(event) => setQuery(event.target.value)} />
         </form>
         <div className="sort-box">

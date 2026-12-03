@@ -1,6 +1,6 @@
 import { ArrowUpRight, Heart, Star } from './Icons.jsx'
 import { Link } from '../navigation.jsx'
-import { formatPrice } from '../data/products.js'
+import { formatPrice, productResolverData } from '../data/products.js'
 import { productParameters, trackEvent } from '../services/analytics.js'
 import Media from './Media.jsx'
 
@@ -21,11 +21,11 @@ export default function ProductCard({ product, wishlist, toggleWishlist }) {
   const saved = wishlist.includes(product.id)
   const discount = product.originalPrice && Math.round((1 - product.price / product.originalPrice) * 100)
   return (
-    <article className="product-card">
+    <article className="product-card" {...productResolverData(product)}>
       <div className="product-media">
         <ProductLink product={product} className="product-image-link"><Media image={product.image} alt={product.name} loading="lazy" /></ProductLink>
         {Boolean(discount) && <span className="discount">−{discount}%</span>}
-        <button type="button" className="icon-button wishlist-button" aria-label={`${saved ? 'Remove from' : 'Add to'} wishlist: ${product.name}`} aria-pressed={saved} onClick={() => toggleWishlist(product)}>
+        <button type="button" className="icon-button wishlist-button" data-sf-action={saved ? 'wishlistRemove' : 'wishlistAdd'} aria-label={`${saved ? 'Remove from' : 'Add to'} wishlist: ${product.name}`} aria-pressed={saved} onClick={() => toggleWishlist(product)}>
           <Heart size={17} fill={saved ? 'currentColor' : 'none'} />
         </button>
       </div>

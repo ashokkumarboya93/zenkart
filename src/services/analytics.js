@@ -1,4 +1,4 @@
-import { products } from '../data/products.js'
+import { products, salesforceProduct } from '../data/products.js'
 
 // Set VITE_GA_MEASUREMENT_ID in .env.local and restart Vite to configure GA4.
 const measurementId = import.meta.env.VITE_GA_MEASUREMENT_ID?.trim()
@@ -75,4 +75,162 @@ export function productParameters(product) {
     retailer: product.retailer,
     items: [analyticsItem(product)],
   }
+}
+
+/* Salesforce Website Connector. GA4 above uses its own consent and event payloads. */
+const salesforceConsentKey = 'zenkart-salesforce-consent'
+let savedSalesforceConsent = readSalesforceConsent()
+let consentRevision = 0
+let sdkWait
+let sdkInitialization
+let activeSdk
+let lastPageUrl
+
+function readSalesforceConsent() {
+  try {
+    const stored = localStorage.getItem(salesforceConsentKey)
+    if (stored) {
+      const { tracking, profile } = JSON.parse(stored)
+      return { tracking: tracking === true, profile: tracking === true && profile === true }
+    }
+  } catch { /* Treat missing or invalid consent as opted out. */ }
+  return { tracking: false, profile: false }
+}
+
+export const getSalesforceConsent = () => savedSalesforceConsent
+
+function sdkConsent(sdk, tracking) {
+  return [{
+    provider: 'ZenKart',
+    purpose: sdk.ConsentPurpose?.Tracking ?? 'Tracking',
+    status: tracking ? (sdk.ConsentStatus?.OptIn ?? 'Opt In') : (sdk.ConsentStatus?.OptOut ?? 'Opt Out'),
+  }]
+}
+
+function applySalesforceConsent({ tracking, profile }) {
+  const previous = getSalesforceConsent()
+  savedSalesforceConsent = { tracking, profile: tracking && profile }
+  if (previous.tracking !== tracking || previous.profile !== savedSalesforceConsent.profile) consentRevision += 1
+  if (previous.tracking === tracking) return
+  if (!tracking) lastPageUrl = undefined
+  if (activeSdk) {
+    try { activeSdk.updateConsents(sdkConsent(activeSdk, tracking)) } catch { /* Website events stay gated locally. */ }
+  }
+}
+
+export function setSalesforceConsent(choice) {
+  applySalesforceConsent(choice)
+  try { localStorage.setItem(salesforceConsentKey, JSON.stringify(savedSalesforceConsent)) } catch { /* Retain the choice in memory. */ }
+}
+
+export function subscribeSalesforceConsent(onChange) {
+  function sync(event) {
+    if (event.key !== salesforceConsentKey && event.key !== null) return
+    applySalesforceConsent(readSalesforceConsent())
+    onChange(getSalesforceConsent())
+  }
+  window.addEventListener('storage', sync)
+  return () => window.removeEventListener('storage', sync)
+}
+
+function findSalesforceSdk() {
+  try {
+    const sdk = window.getSalesforceInteractions?.() ?? window.SalesforceInteractions
+    if (sdk?.init && sdk?.sendEvent && sdk?.updateConsents) return sdk
+  } catch { /* A partially loaded beacon may not have an active instance yet. */ }
+}
+
+async function getReadySalesforceSdk() {
+  if (!getSalesforceConsent().tracking) return null
+
+  // The only beacon lives in index.html. An async CDN snippet may finish after React.
+  const sdk = findSalesforceSdk() ?? await (sdkWait ??= (async () => {
+    for (let attempt = 0; attempt < 80 && getSalesforceConsent().tracking; attempt++) {
+      await new Promise((resolve) => window.setTimeout(resolve, 100))
+      const available = findSalesforceSdk()
+      if (available) return available
+    }
+    sdkWait = undefined
+    return null
+  })())
+  if (!sdk || !getSalesforceConsent().tracking) return null
+
+  return sdkInitialization ??= (async () => {
+    const revision = consentRevision
+    try {
+      await sdk.init({ consents: sdkConsent(sdk, true) })
+      activeSdk = sdk
+      if (revision !== consentRevision || !getSalesforceConsent().tracking) {
+        sdk.updateConsents(sdkConsent(sdk, getSalesforceConsent().tracking))
+      }
+      return sdk
+    } catch {
+      return null
+    }
+  })()
+}
+
+async function withSalesforce(action, includeProfile = false) {
+  const { tracking, profile } = getSalesforceConsent()
+  if (!tracking || (includeProfile && !profile)) return
+  const revision = consentRevision
+  const sdk = await getReadySalesforceSdk()
+  const latest = getSalesforceConsent()
+  if (!sdk || revision !== consentRevision || !latest.tracking || (includeProfile && !latest.profile)) return
+  try { await action(sdk) } catch { /* Telemetry failures never interfere with shopping or sign-in. */ }
+}
+
+function customInteraction(name, fields = {}) {
+  return { interaction: { name, eventType: 'zenkartInteraction', ...fields } }
+}
+
+export function trackSalesforcePage({ url, type, product }) {
+  if (!url) {
+    lastPageUrl = undefined
+    return
+  }
+  return withSalesforce(async (sdk) => {
+    if (lastPageUrl === url || document.documentElement.dataset.sfPageUrl !== url) return
+    const hadPage = Boolean(lastPageUrl)
+    lastPageUrl = url
+    // A Sitemap configured in Salesforce can own page and product views instead.
+    if (document.documentElement.dataset.sfPageTracking === 'sitemap') {
+      if (hadPage) await sdk.reinit?.()
+      return
+    }
+
+    // Invoke both sends on this route. A slow network request must not postpone its product event.
+    const events = [sdk.sendEvent(customInteraction('Page View', { pageType: type, pageUrl: url }))]
+    if (product) {
+      const { productId, productName, productCategory, price, currency, productUrl } = salesforceProduct(product)
+      events.push(sdk.sendEvent({ interaction: {
+        name: sdk.CatalogObjectInteractionName?.ViewCatalogObject ?? 'View Catalog Object',
+        catalogObject: { type: 'Product', id: productId, attributes: {
+          name: productName, category: productCategory, price, currency, url: productUrl,
+        } },
+      } }))
+    }
+    await Promise.all(events)
+  })
+}
+
+export function trackSalesforceAction(name, fields) {
+  const { sfPageType: pageType, sfPageUrl: pageUrl } = document.documentElement.dataset
+  return withSalesforce((sdk) => sdk.sendEvent(customInteraction(name, { pageType, pageUrl, ...fields })))
+}
+
+export function trackSalesforceBag(product, added) {
+  return withSalesforce((sdk) => sdk.sendEvent({ interaction: {
+    name: added
+      ? (sdk.CartInteractionName?.AddToCart ?? 'Add To Cart')
+      : (sdk.CartInteractionName?.RemoveFromCart ?? 'Remove From Cart'),
+    lineItem: { catalogObjectType: 'Product', catalogObjectId: product.id, quantity: 1, price: product.price, currency: 'INR' },
+  } }))
+}
+
+export function trackSalesforceProfile(account) {
+  if (!account?.name || !account.email) return
+  return withSalesforce((sdk) => sdk.sendEvent({ user: { attributes: {
+    eventType: 'zenkartProfile', fullName: account.name, email: account.email,
+  } } }), true)
 }

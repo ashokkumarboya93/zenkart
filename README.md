@@ -37,4 +37,10 @@ The watch photograph in the homepage hero was created with the built-in ImageGen
 
 Copy `.env.example` to `.env.local` and set `VITE_GA_MEASUREMENT_ID` to your approved Google Analytics 4 Measurement ID. Restart Vite or rebuild after changing it. Analytics stays off until a visitor saves consent in Analytics preferences in the footer. For a production GA4 property, review its Enhanced Measurement settings before enabling measurement. Search telemetry contains result counts only.
 
-`src/services/analytics.js` owns GA4 script loading and event dispatch. `src/services/personalization.js` exposes placeholders for the official Salesforce Marketing Cloud Personalization Web SDK.
+`src/services/analytics.js` contains separate GA4 and Salesforce event handling. The Salesforce Website Connector beacon belongs in the marked spot in the `index.html` head. Salesforce dispatch waits for the SDK and its own opt-in. Profile sharing requires an additional opt-in and uses data from a successful account action.
+
+`web-connector-schema.json` keeps the recommended Salesforce records and adds ZenKart's engagement and optional profile records. It also adds the product attributes used by catalogue views to the existing catalogue record.
+
+Sitemap Builder can match the `data-sf-page-type` and `data-sf-page-url` attributes on the document element. The seven page types are `home`, `explore`, `productDetail`, `about`, `account`, `wishlist`, and `shoppingBag`. Product data is available through `data-sf-product-*`, `data-sf-price`, and `data-sf-currency`. The bag exposes a JSON array in `data-sf-bag-items`. The catalogue search input is marked with `data-sf-search`.
+
+React dispatches behavioural events by default. If the Salesforce-managed Sitemap owns page and product views, set `data-sf-page-tracking="sitemap"` on the document element before SDK initialization. React then asks the SDK to reevaluate the Sitemap on subsequent routes. Keep a single owner for each of the remaining interaction events.

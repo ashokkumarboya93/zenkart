@@ -297,6 +297,36 @@
           "developerName": "type",
           "dataType": "Text",
           "isDataRequired": true
+        },
+        {
+          "masterLabel": "attributeName",
+          "developerName": "attributeName",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "attributeCategory",
+          "developerName": "attributeCategory",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "attributePrice",
+          "developerName": "attributePrice",
+          "dataType": "Number",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "attributeCurrency",
+          "developerName": "attributeCurrency",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "attributeUrl",
+          "developerName": "attributeUrl",
+          "dataType": "Text",
+          "isDataRequired": false
         }
       ]
     },
@@ -1121,6 +1151,262 @@
         {
           "masterLabel": "userId",
           "developerName": "userId",
+          "dataType": "Text",
+          "isDataRequired": true
+        }
+      ]
+    },
+    {
+      "masterLabel": "ZenKart Interaction",
+      "developerName": "zenkartInteraction",
+      "category": "Engagement",
+      "externalDataTranFields": [
+        {
+          "masterLabel": "category",
+          "developerName": "category",
+          "dataType": "Text",
+          "isDataRequired": true
+        },
+        {
+          "masterLabel": "dateTime",
+          "developerName": "dateTime",
+          "dataType": "DateTime",
+          "isDataRequired": true
+        },
+        {
+          "masterLabel": "deviceId",
+          "developerName": "deviceId",
+          "dataType": "Text",
+          "isDataRequired": true
+        },
+        {
+          "masterLabel": "eventId",
+          "developerName": "eventId",
+          "dataType": "Text",
+          "isDataRequired": true,
+          "primaryIndexOrder": 1
+        },
+        {
+          "masterLabel": "eventType",
+          "developerName": "eventType",
+          "dataType": "Text",
+          "isDataRequired": true
+        },
+        {
+          "masterLabel": "interactionName",
+          "developerName": "interactionName",
+          "dataType": "Text",
+          "isDataRequired": true
+        },
+        {
+          "masterLabel": "pageView",
+          "developerName": "pageView",
+          "dataType": "Number",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "personalizationContentId",
+          "developerName": "personalizationContentId",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "personalizationId",
+          "developerName": "personalizationId",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "sessionId",
+          "developerName": "sessionId",
+          "dataType": "Text",
+          "isDataRequired": true
+        },
+        {
+          "masterLabel": "sourceChannel",
+          "developerName": "sourceChannel",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "sourceLocale",
+          "developerName": "sourceLocale",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "sourcePageType",
+          "developerName": "sourcePageType",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "sourceUrl",
+          "developerName": "sourceUrl",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "sourceUrlReferrer",
+          "developerName": "sourceUrlReferrer",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "pageType",
+          "developerName": "pageType",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "pageUrl",
+          "developerName": "pageUrl",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "productId",
+          "developerName": "productId",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "productName",
+          "developerName": "productName",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "productCategory",
+          "developerName": "productCategory",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "price",
+          "developerName": "price",
+          "dataType": "Number",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "currency",
+          "developerName": "currency",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "productUrl",
+          "developerName": "productUrl",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "searchKeyword",
+          "developerName": "searchKeyword",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "resultCount",
+          "developerName": "resultCount",
+          "dataType": "Number",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "retailer",
+          "developerName": "retailer",
+          "dataType": "Text",
+          "isDataRequired": false
+        }
+      ]
+    },
+    {
+      "masterLabel": "ZenKart Profile",
+      "developerName": "zenkartProfile",
+      "category": "Profile",
+      "externalDataTranFields": [
+        {
+          "masterLabel": "category",
+          "developerName": "category",
+          "dataType": "Text",
+          "isDataRequired": true
+        },
+        {
+          "masterLabel": "dateTime",
+          "developerName": "dateTime",
+          "dataType": "DateTime",
+          "isDataRequired": true
+        },
+        {
+          "masterLabel": "deviceId",
+          "developerName": "deviceId",
+          "dataType": "Text",
+          "isDataRequired": true,
+          "primaryIndexOrder": 1
+        },
+        {
+          "masterLabel": "email",
+          "developerName": "email",
+          "dataType": "Text",
+          "isDataRequired": true
+        },
+        {
+          "masterLabel": "eventId",
+          "developerName": "eventId",
+          "dataType": "Text",
+          "isDataRequired": true
+        },
+        {
+          "masterLabel": "eventType",
+          "developerName": "eventType",
+          "dataType": "Text",
+          "isDataRequired": true
+        },
+        {
+          "masterLabel": "pageView",
+          "developerName": "pageView",
+          "dataType": "Number",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "sessionId",
+          "developerName": "sessionId",
+          "dataType": "Text",
+          "isDataRequired": true
+        },
+        {
+          "masterLabel": "sourceChannel",
+          "developerName": "sourceChannel",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "sourceLocale",
+          "developerName": "sourceLocale",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "sourcePageType",
+          "developerName": "sourcePageType",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "sourceUrl",
+          "developerName": "sourceUrl",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "sourceUrlReferrer",
+          "developerName": "sourceUrlReferrer",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "fullName",
+          "developerName": "fullName",
           "dataType": "Text",
           "isDataRequired": true
         }

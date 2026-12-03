@@ -1,3 +1,26 @@
+export function salesforceProduct(product) {
+  return {
+    productId: product.id,
+    productName: product.name,
+    productCategory: product.category,
+    price: product.price,
+    currency: 'INR',
+    productUrl: new URL('#/product/' + encodeURIComponent(product.id), window.location.origin + window.location.pathname).href,
+  }
+}
+
+export function productResolverData(product) {
+  const { productId, productName, productCategory, price, currency, productUrl } = salesforceProduct(product)
+  return {
+    'data-sf-product-id': productId,
+    'data-sf-product-name': productName,
+    'data-sf-product-category': productCategory,
+    'data-sf-price': price,
+    'data-sf-currency': currency,
+    'data-sf-product-url': productUrl,
+  }
+}
+
 export const formatPrice = (price) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(price)
 

@@ -2,6 +2,7 @@ import { passkeysSupported, registerPasskey, authenticateWithPasskey } from '../
 import { ArrowUpRight, Fingerprint, UserRound } from '../components/Icons.jsx'
 import { useEffect, useState } from 'react'
 import { Link, navigate, useSearchParams } from '../navigation.jsx'
+import { trackSalesforceProfile } from '../services/analytics.js'
 
 async function accountRequest(path, body) {
   const response = await fetch('/api/account/' + path, body === undefined ? undefined : {
@@ -49,6 +50,9 @@ export default function Account() {
       if (account) {
         const result = await accountRequest('profile', { name, email })
         loadAccount(result.account)
+        if (result.account.name !== account.name || result.account.email !== account.email) {
+          trackSalesforceProfile(result.account)
+        }
         setMessage('Profile saved.')
         return
       }
@@ -59,12 +63,14 @@ export default function Account() {
         const credential = await registerPasskey(options)
         const result = await accountRequest('register/verify', credential)
         loadAccount(result.account)
+        trackSalesforceProfile(result.account)
         setMessage('Your account is ready.')
       } else {
         const { options } = await accountRequest('login/options', {})
         const credential = await authenticateWithPasskey(options)
         const result = await accountRequest('login/verify', credential)
         loadAccount(result.account)
+        trackSalesforceProfile(result.account)
       }
     } catch (reason) {
       const canceled = reason instanceof Error && ('code' in reason || reason.name === 'NotAllowedError')
