@@ -171,12 +171,16 @@ async function getReadySalesforceSdk() {
     const revision = consentRevision
     try {
       await sdk.init({ consents: sdkConsent(sdk, true) })
-      activeSdk = sdk
       if (revision !== consentRevision || !getSalesforceConsent().tracking) {
         sdk.updateConsents(sdkConsent(sdk, getSalesforceConsent().tracking))
       }
+      activeSdk = sdk
+      window.__ZENKART_SI_READY__ = true
+      window.dispatchEvent(new Event('zenkart:sf-sdk-ready'))
       return sdk
     } catch {
+      // Defer clearing the cache until after assignment, even if init throws synchronously.
+      queueMicrotask(() => { sdkInitialization = undefined })
       return null
     }
   })()
@@ -203,13 +207,7 @@ export function trackSalesforcePage({ url, type, product }) {
   }
   return withSalesforce(async (sdk) => {
     if (lastPageUrl === url || document.documentElement.dataset.sfPageUrl !== url) return
-    const hadPage = Boolean(lastPageUrl)
     lastPageUrl = url
-    // A Sitemap configured in Salesforce can own page and product views instead.
-    if (document.documentElement.dataset.sfPageTracking === 'sitemap') {
-      if (hadPage) await sdk.reinit?.()
-      return
-    }
 
     // Invoke both sends on this route. A slow network request must not postpone its product event.
     const context = { pageType: type, pageUrl: url }

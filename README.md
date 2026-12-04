@@ -45,6 +45,6 @@ Copy `.env.example` to `.env.local` and set `VITE_GA_MEASUREMENT_ID` to your app
 
 Sitemap Builder can match the `data-sf-page-type` and `data-sf-page-url` attributes on the document element. The seven page types are `home`, `explore`, `productDetail`, `about`, `account`, `wishlist`, and `shoppingBag`. Product data is available through `data-sf-product-*`, `data-sf-price`, and `data-sf-currency`. The bag exposes a JSON array in `data-sf-bag-items`. The catalogue search input is marked with `data-sf-search`.
 
-React dispatches behavioural events by default. If the Salesforce-managed Sitemap owns page and product views, set `data-sf-page-tracking="sitemap"` on the document element before SDK initialization. React then asks the SDK to reevaluate the Sitemap on subsequent routes. Keep a single owner for each of the remaining interaction events.
+React owns Salesforce event dispatch. The local Sitemap registers after the SDK is ready, matches the committed hash route, and asks Salesforce to reevaluate on navigation. A connector-managed Sitemap that is already active keeps its own configuration.
 
 The home hero, featured grid, and product detail related grid expose the content zones `home_hero_banner`, `home_featured_products`, and `pdp_related_products`. Related products use the existing catalogue category. Search results expose their count through `data-sf-result-count`.
