@@ -50,9 +50,7 @@ export default function Account() {
       if (account) {
         const result = await accountRequest('profile', { name, email })
         loadAccount(result.account)
-        if (result.account.name !== account.name || result.account.email !== account.email) {
-          trackSalesforceProfile(result.account)
-        }
+        trackSalesforceProfile(result.account)
         setMessage('Profile saved.')
         return
       }

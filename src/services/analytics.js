@@ -243,7 +243,16 @@ export function trackSalesforceBag(product, added) {
 
 export function trackSalesforceProfile(account) {
   if (!account?.name || !account.email) return
-  return withSalesforce((sdk) => sdk.sendEvent({ user: { attributes: {
-    eventType: 'zenkartProfile', fullName: account.name, email: account.email,
-  } } }), true)
+
+  return withSalesforce(async (sdk) => {
+    await sdk.sendEvent({
+      user: {
+        attributes: {
+          eventType: 'zenkartProfile',
+          fullName: account.name,
+          email: account.email,
+        },
+      },
+    })
+  }, true)
 }
