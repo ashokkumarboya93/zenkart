@@ -35,11 +35,11 @@ The watch photograph in the homepage hero was created with the built-in ImageGen
 
 ## Analytics and personalization
 
-Cookie consent selectors for Sitemap Builder are `#consent-accept-all`, `#consent-reject-optional`, `#consent-manage-preferences`, `#consent-save-preferences`, and `#consent-settings-footer`. Analytics and personalization use their existing saved preferences. The banner records the decision time, and sharing account details remains a separate opt-in.
+Cookie consent selectors for Sitemap Builder are `#consent-accept-all`, `#consent-reject-optional`, `#consent-manage-preferences`, `#consent-save-preferences`, and `#consent-settings-footer`. Analytics and personalization use their existing saved preferences. The banner records the decision time, and Accept All includes account sharing, which can also be controlled individually in Cookie Settings.
 
 Copy `.env.example` to `.env.local` and set `VITE_GA_MEASUREMENT_ID` to your approved Google Analytics 4 Measurement ID. Restart Vite or rebuild after changing it. Analytics stays off until a visitor saves consent in Analytics preferences in the footer. For a production GA4 property, review its Enhanced Measurement settings before enabling measurement. Search telemetry contains result counts only.
 
-`src/services/analytics.js` contains separate GA4 and Salesforce event handling. The `index.html` head loads the Salesforce Website Connector beacon. Salesforce dispatch waits for the SDK and its own opt-in. Profile sharing requires an additional opt-in and uses data from a successful account action.
+`src/services/analytics.js` contains separate GA4 and Salesforce event handling. The `index.html` head loads the Salesforce Website Connector beacon. Salesforce dispatch waits for the SDK and its own opt-in. Profile sharing requires consent through Accept All or Cookie Settings. Successful saves, registrations, and sign-ins attempt both the custom profile event and the standard contact email event.
 
 `web-connector-schema.json` keeps the recommended Salesforce records and adds ZenKart's engagement and optional profile records. It also adds the product attributes used by catalogue views to the existing catalogue record.
 

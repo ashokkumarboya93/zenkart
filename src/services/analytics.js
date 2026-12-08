@@ -256,3 +256,13 @@ export function trackSalesforceProfile(account) {
     })
   }, true)
 }
+
+export function trackSalesforceContactPointEmail(account) {
+  if (!account?.email) return
+
+  return withSalesforce(async (sdk) => {
+    await sdk.sendEvent({
+      user: { attributes: { eventType: 'contactPointEmail', email: account.email } },
+    })
+  }, true)
+}

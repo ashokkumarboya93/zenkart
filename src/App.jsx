@@ -150,9 +150,10 @@ export default function App() {
           <div>
             <h2 id="cookie-title">Your Privacy Matters</h2>
             <p>We use cookies and similar technologies to understand website activity and improve your shopping experience. You can choose whether to allow optional personalization tracking.</p>
+            <p><strong>Accept All</strong> also allows ZenKart to share your account name and email with Salesforce when available.</p>
           </div>
           <div className="cookie-actions">
-            <button id="consent-accept-all" className="button button-primary" type="button" onClick={() => savePreferences(true, { tracking: true, profile: getSalesforceConsent().profile })}>Accept All</button>
+            <button id="consent-accept-all" className="button button-primary" type="button" onClick={() => savePreferences(true, { tracking: true, profile: true })}>Accept All</button>
             <button id="consent-reject-optional" className="button button-secondary" type="button" onClick={() => savePreferences(false, { tracking: false, profile: false })}>Reject Optional Cookies</button>
             <button id="consent-manage-preferences" className="button button-secondary" type="button" onClick={openPreferences}>Manage Preferences</button>
           </div>
