@@ -2,7 +2,7 @@
 import { UserRound } from '../components/Icons.jsx'
 import { Link } from '../navigation.jsx'
 import { accountRequest } from '../services/accountApi.js'
-import { trackSalesforceProfile, trackSalesforceContactPointEmail } from '../services/analytics.js'
+import { trackSalesforceProfile, trackSalesforceContactPointEmail, trackSalesforceContactPointPhone, trackSalesforceContactPointAddress } from '../services/analytics.js'
 
 export const formValues = form => Object.fromEntries(new FormData(form))
 
@@ -61,6 +61,7 @@ export function AddressForm({ address, onSave, onCancel }) {
     setError('')
     try {
       const result = await accountRequest('addresses/save', { ...values, id: address?.id })
+      trackSalesforceContactPointAddress(result.address)
       onSave(result.address)
     } catch (error) { setError(error.message) }
     finally { setPending(false) }
@@ -139,6 +140,7 @@ export function Profile({ account, setAccount, onSignOut }) {
       if (path === 'details') {
         trackSalesforceProfile(result.account)
         trackSalesforceContactPointEmail(result.account)
+        trackSalesforceContactPointPhone(result.account)
       } else setPasswordOpen(false)
       setFeedback({ path, message: path === 'details' ? 'Profile saved.' : 'Password saved.' })
     } catch (error) { setFeedback({ path, error: error.message }) }

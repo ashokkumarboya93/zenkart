@@ -4,7 +4,7 @@ import { Link, navigate, useLocation, useSearchParams } from '../navigation.jsx'
 import { accountRequest } from '../services/accountApi.js'
 import { accountDestination, authPath } from '../services/session.js'
 import { passkeysSupported, registerPasskey, authenticateWithPasskey } from '../services/passkeys.js'
-import { trackEvent, trackSalesforceAction, trackSalesforceProfile, trackSalesforceContactPointEmail } from '../services/analytics.js'
+import { trackEvent, trackSalesforceAction, trackSalesforceProfile, trackSalesforceContactPointEmail, trackSalesforceContactPointPhone } from '../services/analytics.js'
 import { Profile, PersonalFields, PasswordFields, Feedback, formValues } from './Profile.jsx'
 
 export default function Account({ session }) {
@@ -59,6 +59,7 @@ function Authentication({ mode, next, loadError, onSuccess }) {
       trackEvent(registering ? 'sign_up' : 'login', { method: passkey ? 'passkey' : 'email' })
       trackSalesforceProfile(result.account)
       trackSalesforceContactPointEmail(result.account)
+      if (registering) trackSalesforceContactPointPhone(result.account)
       navigate(next || '/account', { replace: true })
     } catch (reason) {
       setError(passkey && (reason.name === 'NotAllowedError' || 'code' in reason)

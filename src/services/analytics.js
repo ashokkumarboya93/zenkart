@@ -102,11 +102,12 @@ function readSalesforceConsent() {
   try {
     const stored = localStorage.getItem(salesforceConsentKey)
     if (stored) {
-      const { tracking, profile } = JSON.parse(stored)
-      return { tracking: tracking === true, profile: tracking === true && profile === true }
+      const { tracking, profile, contactDetails } = JSON.parse(stored)
+      const allowProfile = tracking === true && profile === true
+      return { tracking: tracking === true, profile: allowProfile, contactDetails: allowProfile && contactDetails === true }
     }
   } catch { /* Treat missing or invalid consent as opted out. */ }
-  return { tracking: false, profile: false }
+  return { tracking: false, profile: false, contactDetails: false }
 }
 
 export const getSalesforceConsent = () => savedSalesforceConsent
@@ -119,10 +120,12 @@ function sdkConsent(sdk, tracking) {
   }]
 }
 
-function applySalesforceConsent({ tracking, profile }) {
+function applySalesforceConsent({ tracking, profile, contactDetails }) {
   const previous = getSalesforceConsent()
-  savedSalesforceConsent = { tracking, profile: tracking && profile }
-  if (previous.tracking !== tracking || previous.profile !== savedSalesforceConsent.profile) consentRevision += 1
+  const allowProfile = tracking && profile
+  savedSalesforceConsent = { tracking, profile: allowProfile, contactDetails: Boolean(allowProfile && contactDetails) }
+  if (previous.tracking !== tracking || previous.profile !== allowProfile
+    || previous.contactDetails !== savedSalesforceConsent.contactDetails) consentRevision += 1
   if (previous.tracking === tracking) return
   if (!tracking) lastPageUrl = undefined
   if (activeSdk) {
@@ -239,6 +242,44 @@ export function trackSalesforceBag(product, added, quantity = 1) {
       : (sdk.CartInteractionName?.RemoveFromCart ?? 'Remove From Cart'),
     lineItem: { catalogObjectType: 'Product', catalogObjectId: product.id, quantity, price: product.price, currency: 'INR' },
   } }))
+}
+
+export function trackSalesforceOrder(order) {
+  const currency = "INR"
+  return withSalesforce((sdk) => sdk.sendEvent({
+    interaction: {
+      name: sdk.OrderInteractionName?.Purchase ?? "Purchase",
+      order: {
+        id: order.id,
+        totalValue: order.total,
+        currency,
+        lineItems: order.items.map(({ productId, price, quantity }) => ({
+          catalogObjectId: productId,
+          catalogObjectType: "Product",
+          price,
+          quantity,
+          currency,
+        })),
+      },
+    },
+  }))
+}
+
+function trackSalesforceContactPoint(eventType, attributes) {
+  if (!getSalesforceConsent().contactDetails) return
+  return withSalesforce((sdk) => sdk.sendEvent({ user: { attributes: { eventType, ...attributes } } }), true)
+}
+
+export function trackSalesforceContactPointPhone(account) {
+  const phoneNumber = account?.phone?.trim()
+  if (phoneNumber) return trackSalesforceContactPoint("contactPointPhone", { phoneNumber })
+}
+
+export function trackSalesforceContactPointAddress(address) {
+  const { street: addressLine1, city, region: stateProvince, postalCode, country } = address
+  if ([addressLine1, city, stateProvince, postalCode, country].every(Boolean)) {
+    return trackSalesforceContactPoint("contactPointAddress", { addressLine1, city, stateProvince, postalCode, country })
+  }
 }
 
 export function trackSalesforceProfile(account) {

@@ -175,10 +175,10 @@ export default function App() {
           <div>
             <h2 id="cookie-title">Your Privacy Matters</h2>
             <p>We use cookies and similar technologies to understand website activity and improve your shopping experience. You can choose whether to allow optional personalization tracking.</p>
-            <p><strong>Accept All</strong> also allows ZenKart to share your account name and email with Salesforce when available.</p>
+            <p><strong>Accept All</strong> also allows ZenKart to share your account name, email, phone number, and saved delivery address with Salesforce when available.</p>
           </div>
           <div className="cookie-actions">
-            <button id="consent-accept-all" className="button button-primary" type="button" onClick={() => savePreferences(true, { tracking: true, profile: true })}>Accept All</button>
+            <button id="consent-accept-all" className="button button-primary" type="button" onClick={() => savePreferences(true, { tracking: true, profile: true, contactDetails: true })}>Accept All</button>
             <button id="consent-reject-optional" className="button button-secondary" type="button" onClick={() => savePreferences(false, { tracking: false, profile: false })}>Reject Optional Cookies</button>
             <button id="consent-manage-preferences" className="button button-secondary" type="button" onClick={openPreferences}>Manage Preferences</button>
           </div>
@@ -192,14 +192,20 @@ export default function App() {
           <p>Help us understand how visitors use ZenKart through Google Analytics.</p>
           <label className="consent-choice"><input type="checkbox" checked={salesforceDraft.tracking} onChange={(event) => {
             const tracking = event.target.checked
-            setSalesforceDraft((draft) => ({ tracking, profile: tracking && draft.profile }))
+            setSalesforceDraft((draft) => ({ tracking, profile: tracking && draft.profile, contactDetails: tracking && draft.contactDetails }))
           }} /> Personalization Cookies</label>
           <p>Allow Salesforce to use browsing and shopping activity for personalization.</p>
           {salesforceDraft.tracking && (
             <label className="consent-choice"><input type="checkbox" checked={salesforceDraft.profile} onChange={(event) => {
               const profile = event.target.checked
-              setSalesforceDraft((draft) => ({ ...draft, profile }))
+              setSalesforceDraft((draft) => ({ ...draft, profile, contactDetails: profile && draft.contactDetails }))
             }} /> Share my account name and email with Salesforce</label>
+          )}
+          {salesforceDraft.profile && (
+            <label className="consent-choice"><input type="checkbox" checked={salesforceDraft.contactDetails} onChange={(event) => {
+              const contactDetails = event.target.checked
+              setSalesforceDraft((draft) => ({ ...draft, contactDetails }))
+            }} /> Share my phone number and saved delivery address with Salesforce</label>
           )}
           <button id="consent-save-preferences" className="button button-primary" onClick={() => savePreferences(consent, salesforceDraft)}>Save preferences</button>
         </form>
