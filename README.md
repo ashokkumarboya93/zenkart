@@ -1,6 +1,6 @@
 # ZenKart
 
-ZenKart is a storefront built with HTML, plain CSS, and JavaScript with React. Anyone can browse. Visitors can create an optional ZenKart account to save and edit their profile. Vite builds the frontend, and the JavaScript Worker handles account verification and storage.
+ZenKart is a storefront built with HTML, plain CSS, and JavaScript with React. Anyone can browse. Customers can sign in to save profile details and delivery addresses, keep a shopping bag, and place orders. Vite builds the frontend, and the JavaScript Worker handles authentication and D1 storage.
 
 ## Run locally
 
@@ -11,13 +11,15 @@ npm run db:local
 npm run preview
 ```
 
-Open the preview at `http://localhost:8787`. Wrangler runs the same Worker and account API locally with a separate D1 database. Rebuild after edits. Use `npm run dev` for Vite's live storefront preview when working on layout and product browsing. Wishlist and shopping bag selections are stored in the visitor’s browser.
+Open the preview at `http://localhost:8787`. Wrangler runs the same Worker and account API locally with a separate D1 database. Rebuild after edits. Use `npm run dev` for Vite's live storefront preview when working on layout and product browsing. The browser stores wishlists and guest shopping bags. Signed-in bags are saved in D1.
 
 ## Accounts
 
-The account icon opens registration and sign-in. Accounts use passkeys and store a name and optional email address. The email is a profile detail. Sign-in uses the passkey saved in the visitor’s device or password manager. Passkeys created on localhost are separate from passkeys created on the hosted site. This release has no email verification or recovery flow.
+The account icon opens email and password sign-in, registration, and My Profile. Existing passkeys continue to work on the hostname where they were created. My Profile includes delivery addresses, email preferences and password settings. Email verification and password recovery are outside the current checkout workflow.
 
-`worker/account.js` handles passkey verification and account sessions. `drizzle/` contains the D1 schema migrations. The storefront stays public and only the signed-in visitor can view or edit their profile.
+`worker/account.js` handles passkey verification and account sessions. `worker/commerce.js` handles password authentication, profile changes, addresses, carts, and orders. `drizzle/` contains the D1 migrations.
+
+The shopping bag is at `/#/explore?saved=bag`, checkout at `/#/checkout`, and order history at `/#/orders`. Checkout saves the items, prices and delivery address as they were when the order was placed. Orders start as Placed and can be cancelled while in that state. Checkout collects no online payment.
 
 ## Update the catalogue
 
@@ -40,6 +42,8 @@ Cookie consent selectors for Sitemap Builder are `#consent-accept-all`, `#consen
 Copy `.env.example` to `.env.local` and set `VITE_GA_MEASUREMENT_ID` to your approved Google Analytics 4 Measurement ID. Restart Vite or rebuild after changing it. Analytics stays off until a visitor saves consent in Analytics preferences in the footer. For a production GA4 property, review its Enhanced Measurement settings before enabling measurement. Search telemetry contains result counts only.
 
 `src/services/analytics.js` contains separate GA4 and Salesforce event handling. The `index.html` head loads the Salesforce Website Connector beacon. Salesforce dispatch waits for the SDK and its own opt-in. Profile sharing requires consent through Accept All or Cookie Settings. Successful saves, registrations, and sign-ins attempt both the custom profile event and the standard contact email event.
+
+Customer Registration, Customer Login, Customer Logout, Bag Quantity Updated, Begin Checkout, Purchase, and Order Cancelled use the existing consent-gated Salesforce interaction path. Order events omit delivery addresses and contact information. GA4 purchase reporting uses a separate analytics consent setting. The profile email-updates preference is saved for a future marketing integration.
 
 `web-connector-schema.json` keeps the recommended Salesforce records and adds ZenKart's engagement and optional profile records. It also adds the product attributes used by catalogue views to the existing catalogue record.
 
