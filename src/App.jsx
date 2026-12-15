@@ -7,12 +7,14 @@ import Home from './pages/Home.jsx'
 import Explore from './pages/Explore.jsx'
 import About from './pages/About.jsx'
 import Account from './pages/Account.jsx'
+import { Cart, Checkout, Orders } from './pages/Commerce.jsx'
 import ProductDetails from './pages/ProductDetails.jsx'
+import { useCart } from './services/cart.js'
 import { products, salesforceProduct } from './data/products.js'
 import {
   analyticsPage, getSalesforceConsent, hasAnalyticsConsent, hasSavedCookiePreferences, rememberCookiePreferences,
   productParameters, setAnalyticsConsent, setSalesforceConsent, subscribeSalesforceConsent, trackEvent,
-  trackSalesforceAction, trackSalesforceBag, trackSalesforcePage,
+  trackSalesforceAction, trackSalesforcePage,
 } from './services/analytics.js'
 
 function readSaved(key) {
@@ -83,9 +85,10 @@ function NavigationEffects({ salesforceTracking }) {
 }
 
 export default function App() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const [wishlist, toggleSaved] = useSavedList('zenkart-wishlist')
-  const [bag, toggleBag] = useSavedList('zenkart-bag')
+  const shopping = useCart()
+  const bag = Object.keys(shopping.cart)
   const [consent, setConsent] = useState(hasAnalyticsConsent)
   const [showCookieBanner, setShowCookieBanner] = useState(() => !hasSavedCookiePreferences())
   const [salesforceDraft, setSalesforceDraft] = useState(getSalesforceConsent)
@@ -102,9 +105,7 @@ export default function App() {
     trackSalesforceAction(added ? 'Wishlist Add' : 'Wishlist Remove', salesforceProduct(product))
   }
   function changeBag(product) {
-    const added = !bag.includes(product.id)
-    toggleBag(product.id)
-    trackSalesforceBag(product, added)
+    shopping.change(product, bag.includes(product.id) ? 0 : 1)
   }
   function savePreferences(analytics, salesforce) {
     setAnalyticsConsent(analytics)
@@ -121,16 +122,21 @@ export default function App() {
 
   const wishlistProps = { wishlist, toggleWishlist }
   const productMatch = pathname.match(/^\/product\/([^/]+)$/i)
+  const orderMatch = pathname.match(/^\/orders\/([0-9a-f-]{36})$/i)
   let page
   switch (pathname.toLowerCase()) {
     case '/': page = <Home {...wishlistProps} />; break
-    case '/explore': page = <Explore {...wishlistProps} bag={bag} />; break
+    case '/explore': page = new URLSearchParams(search).get('saved') === 'bag'
+      ? <Cart shopping={shopping} /> : <Explore {...wishlistProps} bag={bag} />; break
     case '/about': page = <About />; break
     case '/account': page = <Account />; break
+    case '/checkout': page = <Checkout shopping={shopping} />; break
+    case '/orders': page = <Orders key="history" />; break
     default:
       page = productMatch
-        ? <ProductDetails id={productMatch[1]} {...wishlistProps} bag={bag} toggleBag={changeBag} />
-        : <main id="main-content" className="shell interior"><div className="empty-state"><h1>Page unavailable</h1><Link className="button button-primary" to="/">Back to Home</Link></div></main>
+        ? <ProductDetails id={productMatch[1]} {...wishlistProps} bag={bag} toggleBag={changeBag} bagBusy={shopping.busy} bagError={shopping.error} />
+        : orderMatch ? <Orders key={orderMatch[1]} id={orderMatch[1]} />
+          : <main id="main-content" className="shell interior"><div className="empty-state"><h1>Page unavailable</h1><Link className="button button-primary" to="/">Back to Home</Link></div></main>
   }
 
   return (

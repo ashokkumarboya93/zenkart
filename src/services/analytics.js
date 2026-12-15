@@ -232,12 +232,12 @@ export function trackSalesforceAction(name, fields) {
   return withSalesforce((sdk) => sdk.sendEvent(customInteraction(name, { pageType, pageUrl, ...fields })))
 }
 
-export function trackSalesforceBag(product, added) {
+export function trackSalesforceBag(product, added, quantity = 1) {
   return withSalesforce((sdk) => sdk.sendEvent({ interaction: {
     name: added
       ? (sdk.CartInteractionName?.AddToCart ?? 'Add To Cart')
       : (sdk.CartInteractionName?.RemoveFromCart ?? 'Remove From Cart'),
-    lineItem: { catalogObjectType: 'Product', catalogObjectId: product.id, quantity: 1, price: product.price, currency: 'INR' },
+    lineItem: { catalogObjectType: 'Product', catalogObjectId: product.id, quantity, price: product.price, currency: 'INR' },
   } }))
 }
 

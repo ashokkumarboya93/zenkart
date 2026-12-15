@@ -4,6 +4,7 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from '@simplewebauthn/server'
+import { accountDetails, commerceRequest } from './commerce.js'
 
 const sessionCookie = '__Host-zenkart-session'
 const challengeCookie = '__Host-zenkart-challenge'
@@ -41,15 +42,17 @@ async function currentAccount(request, db) {
   const token = getCookie(request, sessionCookie)
   if (!token) return null
   return db.prepare(
-    'SELECT accounts.id, accounts.name, accounts.email FROM sessions JOIN accounts ON accounts.id = sessions.account_id WHERE sessions.token_hash = ? AND sessions.expires_at > ?',
+    'SELECT accounts.*, EXISTS(SELECT 1 FROM password_credentials WHERE account_id=accounts.id) AS password_enabled FROM sessions JOIN accounts ON accounts.id = sessions.account_id WHERE sessions.token_hash = ? AND sessions.expires_at > ?',
   ).bind(await hashToken(token), now()).first()
 }
 
 async function session(db, accountId) {
   const token = randomToken()
+  const tokenHash = await hashToken(token)
+  const expiresAt = now() + sessionAge
   const statement = db.prepare('INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (?, ?, ?)')
-    .bind(await hashToken(token), accountId, now() + sessionAge)
-  return { statement, header: cookie(sessionCookie, token, sessionAge) }
+    .bind(tokenHash, accountId, expiresAt)
+  return { statement, tokenHash, expiresAt, header: cookie(sessionCookie, token, sessionAge) }
 }
 
 async function allowAttempt(request, db) {
@@ -59,6 +62,7 @@ async function allowAttempt(request, db) {
   const [record] = await db.batch([
     db.prepare('INSERT INTO account_limits (key, bucket, attempts) VALUES (?, ?, 1) ON CONFLICT(key) DO UPDATE SET attempts = attempts + 1 RETURNING attempts').bind(key, bucket),
     db.prepare('DELETE FROM account_limits WHERE bucket < ?').bind(bucket),
+    db.prepare('DELETE FROM sessions WHERE expires_at <= ?').bind(now()),
   ])
   return record.results[0].attempts <= 30
 }
@@ -145,8 +149,10 @@ export async function accountRequest(request, db) {
     const route = url.pathname.slice('/api/account/'.length)
     if (route === 'profile' && request.method === 'GET') {
       const account = await currentAccount(request, db)
-      return reply({ account: account ? { name: account.name, email: account.email } : null })
+      return reply({ account: account ? accountDetails(account) : null })
     }
+    const commerce = (body) => commerceRequest(route, request.method, body, request, db, { reply, session, currentAccount, allowAttempt })
+    if (request.method === 'GET' && (['cart','addresses','orders'].includes(route) || route.startsWith('orders/'))) return await commerce({})
     if (request.method !== 'POST') return reply({ error: 'Method not allowed.' }, 405)
     if (request.headers.get('Origin') !== url.origin) return reply({ error: 'Request origin rejected.' }, 403)
     if (route === 'logout') {
@@ -154,7 +160,8 @@ export async function accountRequest(request, db) {
       if (token) await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await hashToken(token)).run()
       return reply({ account: null }, 200, { 'Set-Cookie': cookie(sessionCookie, '', 0) })
     }
-    if (!['profile', 'register/options', 'register/verify', 'login/options', 'login/verify'].includes(route)) {
+    const commercePost = ['password/register','password/login','password/change','details','addresses/save','addresses/delete','cart/item','cart/merge','orders/place','orders/cancel'].includes(route)
+    if (!commercePost && !['profile', 'register/options', 'register/verify', 'login/options', 'login/verify'].includes(route)) {
       return reply({ error: 'Account action not found.' }, 404)
     }
     if (!request.headers.get('Content-Type')?.startsWith('application/json')) return reply({ error: 'Expected JSON.' }, 415)
@@ -175,11 +182,14 @@ export async function accountRequest(request, db) {
     }
     let body
     try { body = JSON.parse(raw) } catch { return reply({ error: 'Invalid request.' }, 400) }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({ error: 'Expected a JSON object.' }, 400)
+    if (commercePost) return await commerce(body)
     if (route === 'profile') {
       const account = await currentAccount(request, db)
       if (!account) return reply({ error: 'Sign in to update your profile.' }, 401)
       const details = profile(body)
       if (!details) return reply({ error: 'Enter a valid name and email address.' }, 400)
+      if (account.password_enabled) return reply({ error: 'Use My Profile to update your account.' }, 409)
       await db.prepare('UPDATE accounts SET name = ?, email = ? WHERE id = ?').bind(details.name, details.email, account.id).run()
       return reply({ account: details })
     }

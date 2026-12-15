@@ -7,7 +7,7 @@ import { ProductPrice, ProductRating } from '../components/ProductCard.jsx'
 import { products, productResolverData, salesforceProduct } from '../data/products.js'
 import { productParameters, trackEvent, trackSalesforceAction } from '../services/analytics.js'
 
-export default function ProductDetails({ id, wishlist, toggleWishlist, bag, toggleBag }) {
+export default function ProductDetails({ id, wishlist, toggleWishlist, bag, toggleBag, bagBusy, bagError }) {
   const product = products.find((item) => item.id === id)
   useEffect(() => {
     if (!product) return
@@ -48,10 +48,11 @@ export default function ProductDetails({ id, wishlist, toggleWishlist, bag, togg
             <button className="button button-secondary" type="button" data-sf-action={saved ? 'wishlistRemove' : 'wishlistAdd'} aria-pressed={saved} onClick={() => toggleWishlist(product)}>
               <Heart size={18} fill={saved ? 'currentColor' : 'none'} />{saved ? 'Wishlisted' : 'Wishlist'}
             </button>
-            <button className="button button-secondary" type="button" data-sf-action={inBag ? 'bagRemove' : 'bagAdd'} aria-pressed={inBag} onClick={() => toggleBag(product)}>
+            <button className="button button-secondary" type="button" disabled={bagBusy} data-sf-action={inBag ? 'bagRemove' : 'bagAdd'} aria-pressed={inBag} onClick={() => toggleBag(product)}>
               <ShoppingBag size={18} fill={inBag ? 'currentColor' : 'none'} />{inBag ? 'Remove from Bag' : 'Save to Bag'}
             </button>
           </div>
+          {bagError && <p className="account-error" role="alert">{bagError}</p>}
           <p className="detail-disclosure">Sample prices and ratings. Check the retailer for current pricing and availability.</p>
           <p className="detail-disclosure">Some links may earn ZenKart a commission at no additional cost to you.</p>
         </section>

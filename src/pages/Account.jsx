@@ -1,139 +1,103 @@
-import { passkeysSupported, registerPasskey, authenticateWithPasskey } from '../services/passkeys.js'
-import { ArrowUpRight, Fingerprint, UserRound } from '../components/Icons.jsx'
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
+import { Fingerprint } from '../components/Icons.jsx'
 import { Link, navigate, useSearchParams } from '../navigation.jsx'
-import { trackSalesforceProfile, trackSalesforceContactPointEmail } from '../services/analytics.js'
-
-function sendSalesforceProfileEvents(profile) {
-  trackSalesforceProfile(profile)
-  trackSalesforceContactPointEmail(profile)
-}
-
-async function accountRequest(path, body) {
-  const response = await fetch('/api/account/' + path, body === undefined ? undefined : {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  const result = await response.json().catch(() => null)
-  if (!response.ok || !result) throw new Error(result?.error ?? 'Could not reach the account service.')
-  return result
-}
+import { accountRequest } from '../services/accountApi.js'
+import { passkeysSupported, registerPasskey, authenticateWithPasskey } from '../services/passkeys.js'
+import { trackSalesforceAction, trackSalesforceProfile, trackSalesforceContactPointEmail } from '../services/analytics.js'
+import { Profile, PersonalFields, PasswordFields, Feedback, formValues } from './Profile.jsx'
 
 export default function Account() {
   const [params] = useSearchParams()
-  const registering = params.get('mode') === 'register'
+  const mode = params.get('mode')
+  const next = params.get('next') === 'checkout' ? '/checkout' : ''
   const [account, setAccount] = useState(null)
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
   const [ready, setReady] = useState(false)
-  const [pending, setPending] = useState(null)
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-
-  function loadAccount(profile) {
-    setAccount(profile)
-    setName(profile?.name ?? '')
-    setEmail(profile?.email ?? '')
-  }
+  const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
     let active = true
-    accountRequest('profile')
-      .then(({ account }) => { if (active) loadAccount(account) })
-      .catch(() => { if (active) setError('Could not load your account. You can try again.') })
+    accountRequest('profile').then(({ account }) => { if (active) setAccount(account) })
+      .catch(error => { if (active) setLoadError(error.message) })
       .finally(() => { if (active) setReady(true) })
     return () => { active = false }
   }, [])
 
-  async function submit(event) {
-    event.preventDefault()
-    setPending('submit')
-    setError('')
-    setMessage('')
-    try {
-      if (account) {
-        const result = await accountRequest('profile', { name, email })
-        loadAccount(result.account)
-        sendSalesforceProfileEvents(result.account)
-        setMessage('Profile saved.')
-        return
-      }
+  function updateAccount(account) {
+    setAccount(account)
+    window.dispatchEvent(new CustomEvent('zenkart:account', { detail: account }))
+  }
 
-      if (!passkeysSupported()) throw new Error('Open ZenKart in a browser that supports passkeys.')
-      if (registering) {
-        const { options } = await accountRequest('register/options', { name, email })
-        const credential = await registerPasskey(options)
-        const result = await accountRequest('register/verify', credential)
-        loadAccount(result.account)
-        sendSalesforceProfileEvents(result.account)
-        setMessage('Your account is ready.')
+  if (account) return <Profile account={account} setAccount={setAccount} onSignOut={() => {
+    updateAccount(null)
+    navigate('/account', { replace: true })
+    trackSalesforceAction('Customer Logout')
+  }} />
+
+  return <main id="main-content" className="shell interior account-page">
+    <section className="account-panel">
+      <div className="account-mark" aria-hidden="true"><Fingerprint /></div>
+      {ready ? <Authentication key={mode} mode={mode} next={next} loadError={loadError} onSuccess={updateAccount} />
+        : <p className="account-loading" role="status"><span className="spinner" aria-hidden="true" />Loading account…</p>}
+    </section>
+  </main>
+}
+
+function Authentication({ mode, next, loadError, onSuccess }) {
+  const passkeyRegistration = mode === 'passkey'
+  const registering = mode === 'register' || passkeyRegistration
+  const nextQuery = next ? '&next=checkout' : ''
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState(loadError)
+
+  async function authenticate(values, passkey = false) {
+    setPending(true)
+    setError('')
+    try {
+      let result
+      if (passkey) {
+        if (!passkeysSupported()) throw new Error('This browser does not support passkeys.')
+        const action = registering ? 'register' : 'login'
+        const { options } = await accountRequest(action + '/options', values)
+        const credential = await (registering ? registerPasskey(options) : authenticateWithPasskey(options))
+        result = await accountRequest(action + '/verify', credential)
+        result = await accountRequest('profile').catch(() => result)
       } else {
-        const { options } = await accountRequest('login/options', {})
-        const credential = await authenticateWithPasskey(options)
-        const result = await accountRequest('login/verify', credential)
-        loadAccount(result.account)
-        sendSalesforceProfileEvents(result.account)
+        if (registering && values.password !== values.confirmPassword) throw new Error('The passwords must match.')
+        result = await accountRequest('password/' + (registering ? 'register' : 'login'), values)
       }
+      onSuccess(result.account)
+      trackSalesforceAction(registering ? 'Customer Registration' : 'Customer Login')
+      trackSalesforceProfile(result.account)
+      trackSalesforceContactPointEmail(result.account)
+      if (next) navigate(next, { replace: true })
     } catch (reason) {
-      const canceled = reason instanceof Error && ('code' in reason || reason.name === 'NotAllowedError')
-      setError(canceled ? 'The passkey prompt did not complete. Try again with your device or password manager.' : reason instanceof Error ? reason.message : 'Please try again.')
-    } finally {
-      setPending(null)
-    }
+      setError(passkey && (reason.name === 'NotAllowedError' || 'code' in reason)
+        ? 'The passkey prompt did not complete. Please try again.' : reason.message)
+    } finally { setPending(false) }
   }
 
-  async function signOut() {
-    setPending('signOut')
-    setError('')
-    try {
-      await accountRequest('logout', {})
-      loadAccount(null)
-      navigate('/account', { replace: true })
-      setMessage('You’re signed out.')
-    } catch {
-      setError('Could not sign out. Please try again.')
-    } finally {
-      setPending(null)
-    }
-  }
-
-  const title = account ? 'Your account' : registering ? 'Create your account' : 'Sign in to ZenKart'
-
-  return (
-    <main id="main-content" className="shell interior account-page">
-      <section className="account-panel" aria-labelledby="account-title">
-        <div className="account-mark" aria-hidden="true">{account ? <UserRound /> : <Fingerprint />}</div>
-        <h1 id="account-title">{title}</h1>
-        <p>{account ? 'View and update your personal details.'
-          : registering ? 'Save your name and an optional email address with your account. Your device or password manager stores the passkey.'
-          : 'Use the passkey you saved when you registered.'}</p>
-        {ready ? (
-          <form className="account-form" onSubmit={submit}>
-            {(account || registering) && (
-              <>
-                <label htmlFor="account-name">Name<input id="account-name" autoComplete="name" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} required /></label>
-                <label htmlFor="account-email">Email <span>(optional)</span><input id="account-email" type="email" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-              </>
-            )}
-            {error && <p className="account-error" role="alert">{error}</p>}
-            {message && <p className="account-success" role="status">{message}</p>}
-            <button className="button button-primary" type="submit" disabled={pending !== null}>
-              {pending === 'submit' ? <><span className="spinner" aria-hidden="true" />Please wait…</>
-                : account ? 'Save details' : registering ? 'Create account with a passkey' : 'Sign in with a passkey'}
-            </button>
-            {account && <button className="button button-secondary" type="button" onClick={signOut} disabled={pending !== null}>
-              {pending === 'signOut' ? <><span className="spinner" aria-hidden="true" />Signing out…</> : 'Sign out'}
-            </button>}
-          </form>
-        ) : <p className="account-loading" role="status"><span className="spinner" aria-hidden="true" />Loading account…</p>}
-        {!account && ready && (
-          <div className="account-footer">
-            <p>{registering ? 'Already registered?' : 'New to ZenKart?'} <Link to={registering ? '/account' : '/account?mode=register'} onClick={() => { setError(''); setMessage('') }}>{registering ? 'Sign in' : 'Create an account'}</Link></p>
-            <Link className="quiet-link" to="/explore">Continue browsing <ArrowUpRight size={15} aria-hidden="true" /></Link>
-          </div>
-        )}
-      </section>
-    </main>
-  )
+  return <>
+    <h1>{registering ? 'Create your account' : 'Sign in to ZenKart'}</h1>
+    <p>{registering ? 'Save your details for faster checkout and easy access to your orders.' : 'Sign in to view your profile, shopping bag, and orders.'}</p>
+    <form className="account-form" onSubmit={event => {
+      event.preventDefault()
+      authenticate(formValues(event.currentTarget), passkeyRegistration)
+    }}>
+      {passkeyRegistration ? <>
+        <label>Name<input name="name" autoComplete="name" maxLength={80} required /></label>
+        <label>Email <span>(optional)</span><input name="email" type="email" autoComplete="email" maxLength={254} /></label>
+      </> : <>
+        {registering ? <PersonalFields /> : <label>Email<input name="email" type="email" autoComplete="username" maxLength={254} required /></label>}
+        {registering ? <PasswordFields /> : <label>Password<input name="password" type="password" autoComplete="current-password" maxLength={128} required /></label>}
+      </>}
+      <Feedback error={error} />
+      <button className="button button-primary" disabled={pending}>{pending ? 'Please wait…' : passkeyRegistration ? 'Create account with a passkey' : registering ? 'Create account' : 'Sign in'}</button>
+      {!registering && <button type="button" className="button button-secondary" disabled={pending} onClick={() => authenticate({}, true)}>Sign in with a passkey</button>}
+    </form>
+    <div className="account-footer">
+      <p>{registering ? 'Already registered?' : 'New to ZenKart?'} <Link to={registering ? '/account' + (next ? '?next=checkout' : '') : '/account?mode=register' + nextQuery}>{registering ? 'Sign in' : 'Create an account'}</Link></p>
+      {mode === 'register' && <Link to={'/account?mode=passkey' + nextQuery}>Create an account with a passkey</Link>}
+      <Link className="quiet-link" to="/explore">Continue browsing</Link>
+    </div>
+  </>
 }

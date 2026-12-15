@@ -396,3 +396,32 @@ input::placeholder { color: color-mix(in srgb, currentColor 50%, transparent); }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.commerce-page { max-width: 1120px; }
+.commerce-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+.commerce-heading h1, .commerce-heading p { margin: 0; }
+.commerce-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.commerce-stack { display: grid; gap: 20px; }
+.commerce-panel { border: 1px solid #222; border-radius: 12px; padding: clamp(16px, 3vw, 28px); min-width: 0; }
+.commerce-panel h2 { margin: 0 0 12px; }
+.commerce-panel h3 { margin: 12px 0 6px; }
+.commerce-panel address { font-style: normal; line-height: 1.55; }
+.commerce-panel address + .button { margin-top: 16px; }
+.commerce-address { border-top: 1px solid #dedede; padding: 12px 0; }
+.commerce-address .commerce-actions { margin-top: 10px; }
+.commerce-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.commerce-actions .button { min-width: 44px; }
+.commerce-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.account-form .commerce-checkbox, .commerce-option { display: flex; align-items: center; gap: 8px; }
+.account-form .commerce-checkbox input { display: inline; width: auto; min-height: auto; margin: 0; }
+.commerce-items { list-style: none; margin: 0; padding: 0; }
+.commerce-item { padding: 15px 0; border-top: 1px solid #dedede; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; overflow-wrap: anywhere; }
+.commerce-item a { font-weight: 650; text-decoration: underline; }
+.commerce-item p { margin: 4px 0; color: var(--color-muted); }
+.commerce-item .commerce-actions { margin-top: 8px; }
+.commerce-item strong { white-space: nowrap; }
+.commerce-totals { border-top: 1px solid #dedede; margin: 8px 0 16px; padding-top: 10px; }
+.commerce-totals div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.commerce-totals div:last-child { font-weight: 700; }
+.commerce-totals dd { margin: 0; }
+.commerce-order-id { overflow-wrap: anywhere; }
+@media (max-width: 720px) { .commerce-grid { grid-template-columns: minmax(0, 1fr); } }
