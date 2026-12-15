@@ -15,6 +15,13 @@
       "when": 1797312000000,
       "tag": "0001_commerce",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797326400000,
+      "tag": "0002_wishlist",
+      "breakpoints": true
     }
   ]
 }

@@ -148,6 +148,20 @@ export async function commerceRequest(route, method, body, request, db, { reply,
     return r.meta.changes ? reply({ok:true}) : error('Address not found.',404)
   }
 
+  if (route === 'wishlist' || route === 'wishlist/item') {
+    let changed = false
+    if (route === 'wishlist/item') {
+      const { productId, saved } = body
+      if (!catalogue.has(productId) || typeof saved !== 'boolean') return error('Choose a valid wishlist product.')
+      const statement = saved
+        ? 'INSERT INTO customer_wishlist (account_id, product_id) VALUES (?, ?) ON CONFLICT DO NOTHING'
+        : 'DELETE FROM customer_wishlist WHERE account_id=? AND product_id=?'
+      const result = await db.prepare(statement).bind(id, productId).run()
+      changed = result.meta.changes > 0
+    }
+    const { results } = await db.prepare('SELECT product_id FROM customer_wishlist WHERE account_id=? ORDER BY rowid').bind(id).all()
+    return reply({ wishlist: results.map(row => row.product_id), changed })
+  }
   if (route === 'cart' && method === 'GET') {
     const row=await db.prepare('SELECT items FROM customer_carts WHERE account_id=?').bind(id).first()
     return reply({ cart:JSON.parse(row?.items ?? '{}') })

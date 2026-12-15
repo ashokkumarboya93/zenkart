@@ -54,7 +54,7 @@ export function Cart({ shopping }) {
       : <div className="commerce-grid">
         <section className="commerce-panel"><h2>Items</h2><Items items={items} shopping={shopping} /></section>
         <section className="commerce-panel"><h2>Order summary</h2><Totals total={itemTotal(items)} />
-          <Link className="button button-primary" to={shopping.signedIn ? '/checkout' : '/account?next=checkout'}>{shopping.signedIn ? 'Checkout' : 'Sign in to checkout'}</Link>
+          <Link className="button button-primary" to="/checkout">Checkout</Link>
         </section>
       </div>}
   </CommercePage>
@@ -62,7 +62,7 @@ export function Cart({ shopping }) {
 
 export function Checkout({ shopping }) {
   if (shopping.busy && !shopping.signedIn) return <CommercePage title="Checkout"><p role="status">Loading checkout…</p></CommercePage>
-  if (!shopping.signedIn) return <CommercePage title="Checkout"><Link className="button button-primary" to="/account?next=checkout">Sign in to checkout</Link></CommercePage>
+  if (!shopping.signedIn) return <CommercePage title="Checkout"><Link className="button button-primary" to="/login?next=checkout">Sign in to checkout</Link></CommercePage>
   return <CheckoutForm shopping={shopping} />
 }
 
@@ -160,7 +160,7 @@ export function Orders({ id }) {
   const order = result?.order
   return <CommercePage title={id ? 'Order details' : 'My Orders'} action={<Link className="button button-secondary" to={id ? '/orders' : '/account'}>{id ? 'My Orders' : 'My Profile'}</Link>}>
     <Feedback error={error} />
-    {needsLogin && <Link className="button button-primary" to="/account">Sign in</Link>}
+    {needsLogin && <Link className="button button-primary" to="/login">Sign in</Link>}
     {!result && !error && <p role="status">Loading orders…</p>}
     {result?.orders?.length === 0 && <p>You haven’t placed any orders yet.</p>}
     {result?.orders?.length > 0 && <section className="commerce-panel">

@@ -11,7 +11,7 @@ const navigation = [
 ]
 
 // The same routes power the desktop navigation and mobile menu.
-export default function Header({ wishlistCount, bagCount }) {
+export default function Header({ wishlistCount, bagCount, signedIn }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
   const categoriesOpen = location.pathname === '/' && new URLSearchParams(location.search).get('section') === 'categories'
@@ -38,7 +38,7 @@ export default function Header({ wishlistCount, bagCount }) {
           <Link to="/explore?saved=bag" className="icon-button" aria-current={saved === 'bag' ? 'page' : undefined} aria-label={`Shopping bag (${bagCount})`} onClick={() => setMenuOpen(false)}>
             <ShoppingBag />{bagCount > 0 && <span className="count-dot">{bagCount}</span>}
           </Link>
-          <Link to="/account" className="icon-button account-link" aria-current={location.pathname === '/account' ? 'page' : undefined} aria-label="ZenKart account" onClick={() => setMenuOpen(false)}><UserRound /></Link>
+          <Link to={signedIn ? '/account' : '/login'} className="icon-button account-link" aria-current={['/account', '/login', '/register'].includes(location.pathname) ? 'page' : undefined} aria-label={signedIn ? 'My Profile' : 'Sign in to ZenKart'} onClick={() => setMenuOpen(false)}><UserRound /></Link>
           <button className="icon-button menu-button" type="button" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-controls="main-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
             {menuOpen ? <X /> : <Menu />}
           </button>

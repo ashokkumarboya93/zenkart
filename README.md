@@ -11,11 +11,11 @@ npm run db:local
 npm run preview
 ```
 
-Open the preview at `http://localhost:8787`. Wrangler runs the same Worker and account API locally with a separate D1 database. Rebuild after edits. Use `npm run dev` for Vite's live storefront preview when working on layout and product browsing. The browser stores wishlists and guest shopping bags. Signed-in bags are saved in D1.
+Open the preview at `http://localhost:8787`. Wrangler runs the same Worker and account API locally with a separate D1 database. Rebuild after edits. Use `npm run dev` for Vite's live storefront preview when working on layout and product browsing. Wishlists and shopping bags are saved to the signed-in customer's account in D1.
 
 ## Accounts
 
-The account icon opens email and password sign-in, registration, and My Profile. Existing passkeys continue to work on the hostname where they were created. My Profile includes delivery addresses, email preferences and password settings. Email verification and password recovery are outside the current checkout workflow.
+Sign in at `/#/login`, register at `/#/register`, or open My Profile at `/#/account`. Visitors can browse the storefront and sign in to use their wishlist, shopping bag, or orders. Existing passkeys continue to work on the hostname where they were created. My Profile includes delivery addresses, email preferences and password settings. Email verification and password recovery are outside the current checkout workflow.
 
 `worker/account.js` handles passkey verification and account sessions. `worker/commerce.js` handles password authentication, profile changes, addresses, carts, and orders. `drizzle/` contains the D1 migrations.
 

@@ -152,7 +152,7 @@ export async function accountRequest(request, db) {
       return reply({ account: account ? accountDetails(account) : null })
     }
     const commerce = (body) => commerceRequest(route, request.method, body, request, db, { reply, session, currentAccount, allowAttempt })
-    if (request.method === 'GET' && (['cart','addresses','orders'].includes(route) || route.startsWith('orders/'))) return await commerce({})
+    if (request.method === 'GET' && (['cart','wishlist','addresses','orders'].includes(route) || route.startsWith('orders/'))) return await commerce({})
     if (request.method !== 'POST') return reply({ error: 'Method not allowed.' }, 405)
     if (request.headers.get('Origin') !== url.origin) return reply({ error: 'Request origin rejected.' }, 403)
     if (route === 'logout') {
@@ -160,7 +160,7 @@ export async function accountRequest(request, db) {
       if (token) await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await hashToken(token)).run()
       return reply({ account: null }, 200, { 'Set-Cookie': cookie(sessionCookie, '', 0) })
     }
-    const commercePost = ['password/register','password/login','password/change','details','addresses/save','addresses/delete','cart/item','cart/merge','orders/place','orders/cancel'].includes(route)
+    const commercePost = ['password/register','password/login','password/change','details','addresses/save','addresses/delete','cart/item','cart/merge','wishlist/item','orders/place','orders/cancel'].includes(route)
     if (!commercePost && !['profile', 'register/options', 'register/verify', 'login/options', 'login/verify'].includes(route)) {
       return reply({ error: 'Account action not found.' }, 404)
     }

@@ -1,42 +1,32 @@
-﻿import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Fingerprint } from '../components/Icons.jsx'
-import { Link, navigate, useSearchParams } from '../navigation.jsx'
+import { Link, navigate, useLocation, useSearchParams } from '../navigation.jsx'
 import { accountRequest } from '../services/accountApi.js'
+import { accountDestination, authPath } from '../services/session.js'
 import { passkeysSupported, registerPasskey, authenticateWithPasskey } from '../services/passkeys.js'
-import { trackSalesforceAction, trackSalesforceProfile, trackSalesforceContactPointEmail } from '../services/analytics.js'
+import { trackEvent, trackSalesforceAction, trackSalesforceProfile, trackSalesforceContactPointEmail } from '../services/analytics.js'
 import { Profile, PersonalFields, PasswordFields, Feedback, formValues } from './Profile.jsx'
 
-export default function Account() {
+export default function Account({ session }) {
+  const { pathname } = useLocation()
   const [params] = useSearchParams()
-  const mode = params.get('mode')
-  const next = params.get('next') === 'checkout' ? '/checkout' : ''
-  const [account, setAccount] = useState(null)
-  const [ready, setReady] = useState(false)
-  const [loadError, setLoadError] = useState('')
-
-  useEffect(() => {
-    let active = true
-    accountRequest('profile').then(({ account }) => { if (active) setAccount(account) })
-      .catch(error => { if (active) setLoadError(error.message) })
-      .finally(() => { if (active) setReady(true) })
-    return () => { active = false }
-  }, [])
-
-  function updateAccount(account) {
-    setAccount(account)
-    window.dispatchEvent(new CustomEvent('zenkart:account', { detail: account }))
-  }
+  const legacyMode = pathname === '/account' ? params.get('mode') : ''
+  const registering = pathname === '/register' || ['register', 'passkey'].includes(legacyMode)
+  const passkeyRegistration = registering && (params.get('method') === 'passkey' || legacyMode === 'passkey')
+  const mode = passkeyRegistration ? 'passkey' : registering ? 'register' : 'login'
+  const next = accountDestination(params.get('next'))
+  const { account, setAccount, ready, error } = session
 
   if (account) return <Profile account={account} setAccount={setAccount} onSignOut={() => {
-    updateAccount(null)
-    navigate('/account', { replace: true })
+    setAccount(null)
+    navigate('/login', { replace: true })
     trackSalesforceAction('Customer Logout')
   }} />
 
   return <main id="main-content" className="shell interior account-page">
     <section className="account-panel">
       <div className="account-mark" aria-hidden="true"><Fingerprint /></div>
-      {ready ? <Authentication key={mode} mode={mode} next={next} loadError={loadError} onSuccess={updateAccount} />
+      {ready ? <Authentication key={mode} mode={mode} next={next} loadError={error} onSuccess={setAccount} />
         : <p className="account-loading" role="status"><span className="spinner" aria-hidden="true" />Loading account…</p>}
     </section>
   </main>
@@ -45,7 +35,6 @@ export default function Account() {
 function Authentication({ mode, next, loadError, onSuccess }) {
   const passkeyRegistration = mode === 'passkey'
   const registering = mode === 'register' || passkeyRegistration
-  const nextQuery = next ? '&next=checkout' : ''
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(loadError)
 
@@ -67,9 +56,10 @@ function Authentication({ mode, next, loadError, onSuccess }) {
       }
       onSuccess(result.account)
       trackSalesforceAction(registering ? 'Customer Registration' : 'Customer Login')
+      trackEvent(registering ? 'sign_up' : 'login', { method: passkey ? 'passkey' : 'email' })
       trackSalesforceProfile(result.account)
       trackSalesforceContactPointEmail(result.account)
-      if (next) navigate(next, { replace: true })
+      navigate(next || '/account', { replace: true })
     } catch (reason) {
       setError(passkey && (reason.name === 'NotAllowedError' || 'code' in reason)
         ? 'The passkey prompt did not complete. Please try again.' : reason.message)
@@ -95,8 +85,8 @@ function Authentication({ mode, next, loadError, onSuccess }) {
       {!registering && <button type="button" className="button button-secondary" disabled={pending} onClick={() => authenticate({}, true)}>Sign in with a passkey</button>}
     </form>
     <div className="account-footer">
-      <p>{registering ? 'Already registered?' : 'New to ZenKart?'} <Link to={registering ? '/account' + (next ? '?next=checkout' : '') : '/account?mode=register' + nextQuery}>{registering ? 'Sign in' : 'Create an account'}</Link></p>
-      {mode === 'register' && <Link to={'/account?mode=passkey' + nextQuery}>Create an account with a passkey</Link>}
+      <p>{registering ? 'Already registered?' : 'New to ZenKart?'} <Link to={authPath(registering ? '/login' : '/register', next)}>{registering ? 'Sign in' : 'Create an account'}</Link></p>
+      {mode === 'register' && <Link to={authPath('/register?method=passkey', next)}>Create an account with a passkey</Link>}
       <Link className="quiet-link" to="/explore">Continue browsing</Link>
     </div>
   </>

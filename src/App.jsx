@@ -1,6 +1,6 @@
 import { X } from './components/Icons.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, useLocation } from './navigation.jsx'
+import { Link, navigate, useLocation } from './navigation.jsx'
 import Header from './components/Header.jsx'
 import Footer from './components/Footer.jsx'
 import Home from './pages/Home.jsx'
@@ -10,30 +10,29 @@ import Account from './pages/Account.jsx'
 import { Cart, Checkout, Orders } from './pages/Commerce.jsx'
 import ProductDetails from './pages/ProductDetails.jsx'
 import { useCart } from './services/cart.js'
-import { products, salesforceProduct } from './data/products.js'
+import { authPath, useSession } from './services/session.js'
+import { useWishlist } from './services/wishlist.js'
+import { products } from './data/products.js'
 import {
   analyticsPage, getSalesforceConsent, hasAnalyticsConsent, hasSavedCookiePreferences, rememberCookiePreferences,
-  productParameters, setAnalyticsConsent, setSalesforceConsent, subscribeSalesforceConsent, trackEvent,
-  trackSalesforceAction, trackSalesforcePage,
+  setAnalyticsConsent, setSalesforceConsent, subscribeSalesforceConsent, trackEvent, trackSalesforcePage,
+  trackSalesforceProfile, trackSalesforceContactPointEmail,
 } from './services/analytics.js'
 
-function readSaved(key) {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? '[]')
-    return Array.isArray(saved) ? saved.filter((value) => typeof value === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-function useSavedList(key) {
-  const [ids, setIds] = useState(() => readSaved(key))
-  function toggle(id) {
-    const next = ids.includes(id) ? ids.filter((savedId) => savedId !== id) : [...ids, id]
-    setIds(next)
-    try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* Keep the list available for this visit. */ }
-  }
-  return [ids, toggle]
+function SignInRequired({ title, next, ready, error }) {
+  return <main id="main-content" className="shell interior">
+    <div className="empty-state">
+      <h1>{title}</h1>
+      {!ready ? <p role="status">Checking your account…</p> : <>
+        {error && <p className="account-error" role="alert">{error}</p>}
+        <p>{title === 'Checkout' ? 'Sign in to select a delivery address and place your order.' : `Sign in to view your ${title.toLowerCase()}.`}</p>
+        <div className="commerce-actions">
+          <Link className="button button-primary" to={authPath('/login', next)}>Sign in</Link>
+          <Link className="button button-secondary" to={authPath('/register', next)}>Create an account</Link>
+        </div>
+      </>}
+    </div>
+  </main>
 }
 
 // Navigation owns scrolling and page views. Query-only search and filter changes are kept on the same page.
@@ -48,7 +47,7 @@ function NavigationEffects({ salesforceTracking }) {
   const product = products.find(({ id }) => id === productId)
   const pagePath = pathname.toLowerCase()
   const pageType = product ? 'productDetail' : pagePath === '/' ? 'home'
-    : pagePath === '/about' ? 'about' : pagePath === '/account' ? 'account'
+    : pagePath === '/about' ? 'about' : ['/account', '/login', '/register'].includes(pagePath) ? 'account'
     : pagePath === '/explore'
       ? (saved === 'wishlist' ? 'wishlist' : saved === 'bag' ? 'shoppingBag' : 'explore')
       : ''
@@ -76,7 +75,7 @@ function NavigationEffects({ salesforceTracking }) {
   }, [pathname, section, sectionVisit, mode])
 
   useEffect(() => {
-    if (pathname === '/account') return
+    if (['/account', '/login', '/register'].includes(pathname)) return
     const page = analyticsPage()
     trackEvent('page_view', page)
   }, [pathname, mode])
@@ -86,9 +85,12 @@ function NavigationEffects({ salesforceTracking }) {
 
 export default function App() {
   const { pathname, search } = useLocation()
-  const [wishlist, toggleSaved] = useSavedList('zenkart-wishlist')
-  const shopping = useCart()
+  const session = useSession()
+  const signedIn = Boolean(session.account)
+  const wishlist = useWishlist(signedIn)
+  const shopping = useCart(signedIn)
   const bag = Object.keys(shopping.cart)
+  const saved = new URLSearchParams(search).get('saved')
   const [consent, setConsent] = useState(hasAnalyticsConsent)
   const [showCookieBanner, setShowCookieBanner] = useState(() => !hasSavedCookiePreferences())
   const [salesforceDraft, setSalesforceDraft] = useState(getSalesforceConsent)
@@ -99,17 +101,21 @@ export default function App() {
     setSalesforceDraft(choice)
   }), [])
   function toggleWishlist(product) {
-    const added = !wishlist.includes(product.id)
-    if (added) trackEvent('add_to_wishlist', productParameters(product))
-    toggleSaved(product.id)
-    trackSalesforceAction(added ? 'Wishlist Add' : 'Wishlist Remove', salesforceProduct(product))
+    if (!signedIn) navigate(authPath('/login', pathname))
+    else wishlist.toggle(product)
   }
   function changeBag(product) {
-    shopping.change(product, bag.includes(product.id) ? 0 : 1)
+    if (!signedIn) navigate(authPath('/login', pathname))
+    else shopping.change(product, bag.includes(product.id) ? 0 : 1)
   }
   function savePreferences(analytics, salesforce) {
+    const canShareProfile = session.account && salesforce.tracking && salesforce.profile && !getSalesforceConsent().profile
     setAnalyticsConsent(analytics)
     setSalesforceConsent(salesforce)
+    if (canShareProfile) {
+      trackSalesforceProfile(session.account)
+      trackSalesforceContactPointEmail(session.account)
+    }
     setSalesforceTracking(salesforce.tracking)
     rememberCookiePreferences()
     setShowCookieBanner(false)
@@ -120,16 +126,18 @@ export default function App() {
     preferences.current?.showModal()
   }
 
-  const wishlistProps = { wishlist, toggleWishlist }
+  const wishlistProps = { wishlist: wishlist.items, toggleWishlist }
   const productMatch = pathname.match(/^\/product\/([^/]+)$/i)
   const orderMatch = pathname.match(/^\/orders\/([0-9a-f-]{36})$/i)
   let page
   switch (pathname.toLowerCase()) {
     case '/': page = <Home {...wishlistProps} />; break
-    case '/explore': page = new URLSearchParams(search).get('saved') === 'bag'
+    case '/explore': page = saved === 'bag'
       ? <Cart shopping={shopping} /> : <Explore {...wishlistProps} bag={bag} />; break
     case '/about': page = <About />; break
-    case '/account': page = <Account />; break
+    case '/login':
+    case '/register':
+    case '/account': page = <Account session={session} />; break
     case '/checkout': page = <Checkout shopping={shopping} />; break
     case '/orders': page = <Orders key="history" />; break
     default:
@@ -137,6 +145,16 @@ export default function App() {
         ? <ProductDetails id={productMatch[1]} {...wishlistProps} bag={bag} toggleBag={changeBag} bagBusy={shopping.busy} bagError={shopping.error} />
         : orderMatch ? <Orders key={orderMatch[1]} id={orderMatch[1]} />
           : <main id="main-content" className="shell interior"><div className="empty-state"><h1>Page unavailable</h1><Link className="button button-primary" to="/">Back to Home</Link></div></main>
+  }
+  const gateTitle = pathname === '/checkout' ? 'Checkout'
+    : pathname === '/orders' || orderMatch ? 'Orders'
+      : pathname === '/explore' && saved === 'bag' ? 'Shopping Bag'
+        : pathname === '/explore' && saved === 'wishlist' ? 'Wishlist' : ''
+  if (gateTitle && !signedIn) {
+    page = <SignInRequired title={gateTitle} next={pathname === '/explore' ? '/explore?saved=' + saved : pathname}
+      ready={session.ready} error={session.error} />
+  } else if (gateTitle === 'Wishlist' && wishlist.busy) {
+    page = <main id="main-content" className="shell interior"><p role="status">Loading your wishlist…</p></main>
   }
 
   return (
@@ -148,7 +166,8 @@ export default function App() {
         main?.focus()
       }}>Skip to content</a>
       <NavigationEffects salesforceTracking={salesforceTracking} />
-      <Header wishlistCount={wishlist.length} bagCount={bag.length} />
+      <Header wishlistCount={wishlist.items.length} bagCount={bag.length} signedIn={signedIn} />
+      {signedIn && wishlist.error && <p className="shell account-error" role="alert">{wishlist.error}</p>}
       {page}
       <Footer onPreferences={openPreferences} />
       {showCookieBanner && (
