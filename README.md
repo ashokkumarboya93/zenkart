@@ -1,17 +1,76 @@
 # ZenKart
 
+[Live storefront](https://zenkart.dealsday.chatgpt.site/#/) · [Explore products](https://zenkart.dealsday.chatgpt.site/#/explore) · [Analytics and personalization](#analytics-and-personalization) · [Audit and roadmap](#audit-and-roadmap)
+
 ZenKart is a storefront built with HTML, plain CSS, and JavaScript with React. Anyone can browse. Customers can sign in to save profile details and delivery addresses, keep a shopping bag, and place orders. Vite builds the frontend, and the JavaScript Worker handles authentication and D1 storage.
+
+**ZenKart is a Salesforce Personalization and Data 360 practice store.** Checkout creates a persistent demonstration order without collecting payment or arranging delivery. **Buy at Store** opens a separate retailer search.
 
 ## Run locally
 
+Use Node.js 24 and npm. Run these commands from the repository root.
+
 ```sh
-npm install
+npm ci
 npm run build
 npm run db:local
 npm run preview
 ```
 
 Open the preview at `http://localhost:8787`. Wrangler runs the same Worker and account API locally with a separate D1 database. Rebuild after edits. Use `npm run dev` for Vite's live storefront preview when working on layout and product browsing. Wishlists and shopping bags are saved to the signed-in customer's account in D1.
+
+Use synthetic accounts for testing. The local preview includes the Salesforce Beacon. Use a mock SDK or a test connector to keep test events out of production analytics.
+
+## Storefront routes
+
+Append each hash route to the live origin or local preview URL. The current catalogue contains 15 products in six categories.
+
+| Page | Route | Behavior |
+| --- | --- | --- |
+| Home | `#/` | Hero, featured products, categories and trending picks |
+| Categories and trending | `#/?section=categories`, `#/?section=trending` | Sections on Home |
+| Explore | `#/explore` | Search, category filtering and sorting |
+| Search | `#/explore?focus=search` | Focuses the search input |
+| Category | `#/explore?category=Watches` | Filters by category name |
+| Everyday collection | `#/explore?collection=everyday` | Products under ₹5,000 |
+| Product details | `#/product/airpods` | Product information, retailer link, shopping actions and related products |
+| Login | `#/login` | Email and password or passkey |
+| Register | `#/register`, `#/register?method=passkey` | Password or passkey registration |
+| My Profile | `#/account` | Personal details, addresses, preferences and password settings |
+| Wishlist | `#/explore?saved=wishlist` | Customer's saved products |
+| Shopping bag | `#/explore?saved=bag` | Quantities, removal and totals |
+| Checkout | `#/checkout` | Select or add an address and place an order |
+| My Orders | `#/orders` | Customer order history |
+| Order details | `#/orders/{orderId}` | Open an order from history to review or cancel it |
+| About and support | `#/about`, `#/about?section=affiliate`, `#/about?section=contact` | Disclosure and placeholder contact information |
+
+Profile, wishlist, bag, checkout and orders require authentication. Unknown routes and unavailable products show recovery links. Cookie Settings opens from the footer.
+
+## Architecture and storage
+
+| Path | Responsibility |
+| --- | --- |
+| [index.html](index.html), [src/main.jsx](src/main.jsx) | Startup loader, Beacon and React 19 entry point |
+| [src/App.jsx](src/App.jsx), [src/navigation.jsx](src/navigation.jsx) | Hash routing, sign-in gates, consent controls, scrolling and page metadata |
+| [src/components/](src/components/), [src/index.css](src/index.css) | Header, footer, media fallback, product cards, grids and responsive styles |
+| [src/pages/](src/pages/) | Home, Explore, ProductDetails, About, Account, Profile and Commerce |
+| [src/data/](src/data/), [public/](public/) | Bundled catalogue, categories, images and local Plus Jakarta Sans fonts |
+| [src/services/](src/services/) | Account API client, session, passkeys, cart, wishlist and analytics |
+| [worker/index.js](worker/index.js) | Static assets and API routing under `/api/account/` |
+| [worker/account.js](worker/account.js), [worker/commerce.js](worker/commerce.js) | Authentication, customer data and shopping operations |
+| [drizzle/](drizzle/) | D1 database migrations |
+| [vite.config.js](vite.config.js), [scripts/build-worker.mjs](scripts/build-worker.mjs) | Vite build in `.zenkart-build/` and Worker packaging in `dist/server/index.js` |
+| [wrangler.jsonc](wrangler.jsonc), [.openai/hosting.json](.openai/hosting.json) | Local Worker and ChatGPT Sites hosting configuration |
+
+Cloudflare D1 provides persistent SQLite-based storage. The application uses ten tables.
+
+| Tables | Stored information |
+| --- | --- |
+| `accounts`, `password_credentials`, `passkeys` | Personal details, preferences, Argon2id password hashes and passkey credentials |
+| `sessions`, `account_challenges`, `account_limits` | Session records, temporary authentication challenges and rate limits |
+| `addresses` | Saved delivery addresses |
+| `customer_carts`, `customer_wishlist` | Customer-specific shopping state |
+| `orders` | Order ID, status, total, purchased items and delivery address snapshots |
 
 ## Accounts
 
@@ -37,18 +96,92 @@ The watch photograph in the homepage hero was created with the built-in ImageGen
 
 ## Analytics and personalization
 
-Cookie consent selectors for Sitemap Builder are `#consent-accept-all`, `#consent-reject-optional`, `#consent-manage-preferences`, `#consent-save-preferences`, and `#consent-settings-footer`. Analytics and personalization use their existing saved preferences. The banner records the decision time, and Accept All includes account sharing, which can also be controlled individually in Cookie Settings.
+### Consent and GA4
+
+Optional permissions start disabled. **Accept All** enables GA4 analytics, Salesforce tracking, name and email sharing, and phone and address sharing. **Reject Optional Cookies** disables optional tracking. The profile's marketing preference is independent.
+
+| Action | Sitemap Builder selector |
+| --- | --- |
+| Accept All | `#consent-accept-all` |
+| Reject Optional Cookies | `#consent-reject-optional` |
+| Manage Preferences | `#consent-manage-preferences` |
+| Save Preferences | `#consent-save-preferences` |
+| Cookie Settings | `#consent-settings-footer` |
+
+Browser storage keys are `zenkart-analytics-consent`, `zenkart-salesforce-consent` and `zenkart-cookie-preferences-saved-at`. GA4 receives search result counts only. Salesforce can also receive search terms that return catalogue matches.
 
 Copy `.env.example` to `.env.local` and set `VITE_GA_MEASUREMENT_ID` to your approved Google Analytics 4 Measurement ID. Restart Vite or rebuild after changing it. Analytics stays off until a visitor saves consent in Analytics preferences in the footer. For a production GA4 property, review its Enhanced Measurement settings before enabling measurement. Search telemetry contains result counts only.
 
-`src/services/analytics.js` contains separate GA4 and Salesforce event handling. The `index.html` head loads the Salesforce Website Connector beacon. Salesforce dispatch waits for the SDK and its own opt-in. Profile sharing requires consent through Accept All or Cookie Settings. Successful saves, registrations, and sign-ins attempt both the custom profile event and the standard contact email event.
+### Salesforce integration
+
+| File | Responsibility |
+| --- | --- |
+| [index.html](index.html) | Loads the single Website Connector Beacon. Replace the existing script source when changing connectors. |
+| [src/services/analytics.js](src/services/analytics.js) | Owns SDK initialization, consent updates and event dispatch. GA4 uses separate permission checks. |
+| [src/App.jsx](src/App.jsx) | `NavigationEffects` supplies page context and coordinates page views. |
+| [src/sitemap.js](src/sitemap.js) | Registers page types and zones after SDK readiness and reevaluates hash navigation. |
+| [web-connector-schema.json](web-connector-schema.json) | Local Web Connector schema with 11 standard records and two custom records. |
+
+The Beacon script loads independently of consent. Application event dispatch waits for tracking permission. Successful registration, login and profile saves attempt `zenkartProfile` and `contactPointEmail` when profile sharing is enabled. Phone and address events require the additional contact permission.
 
 Customer Registration, Customer Login, Customer Logout, Bag Quantity Updated, Begin Checkout, Purchase, and Order Cancelled use the existing consent-gated Salesforce interaction path. Order events omit delivery addresses and contact information. GA4 purchase reporting uses a separate analytics consent setting. The profile email-updates preference is saved for a future marketing integration.
 
 `web-connector-schema.json` keeps the recommended Salesforce records and adds ZenKart's engagement and optional profile records. It also adds the product attributes used by catalogue views to the existing catalogue record.
 
-Sitemap Builder can match the `data-sf-page-type` and `data-sf-page-url` attributes on the document element. The seven page types are `home`, `explore`, `productDetail`, `about`, `account`, `wishlist`, and `shoppingBag`. Product data is available through `data-sf-product-*`, `data-sf-price`, and `data-sf-currency`. The bag exposes a JSON array in `data-sf-bag-items`. The catalogue search input is marked with `data-sf-search`.
+### Sitemap and content zones
+
+The local sitemap defines **nine page types**. Home Page, Wishlist, Shopping Bag, Product Detail, Explore, Account, About, Checkout and Orders. Account groups login, registration and profile. Orders groups history and details.
+
+React currently supplies `data-sf-page-type` and `data-sf-page-url` for seven contexts. Checkout and Orders lack these values. Product data uses `data-sf-product-*`, `data-sf-price` and `data-sf-currency`. The bag exposes JSON in `data-sf-bag-items`. Search uses `data-sf-search` and `data-sf-result-count`.
 
 React owns Salesforce event dispatch. The local Sitemap registers after the SDK is ready, matches the committed hash route, and asks Salesforce to reevaluate on navigation. A connector-managed Sitemap that is already active keeps its own configuration.
 
-The home hero, featured grid, and product detail related grid expose the content zones `home_hero_banner`, `home_featured_products`, and `pdp_related_products`. Related products use the existing catalogue category. Search results expose their count through `data-sf-result-count`.
+Keep SDK initialization and event dispatch in `analytics.js`. The local sitemap listens for `zenkart:sf-sdk-ready` and checks `window.__ZENKART_SI_READY__`. Review the active connector configuration before changing Sitemap Builder.
+
+| Zone | DOM selector | Component |
+| --- | --- | --- |
+| `home_hero_banner` | `#home-hero-banner` | [Home.jsx](src/pages/Home.jsx) |
+| `home_featured_products` | `#home-featured-products` | [Home.jsx](src/pages/Home.jsx) |
+| `pdp_related_products` | `#pdp-related-products` | [ProductDetails.jsx](src/pages/ProductDetails.jsx), when related products exist |
+
+### Data 360 verification
+
+1. Compare the published schema with the local JSON. Check the custom records `zenkartInteraction` and `zenkartProfile` alongside the standard records.
+2. Verify all 15 Product records, their names, prices, categories, image URLs and destination URLs. Keep `product.id` stable across browsing, cart and order lines. Confirm the Product Browse Engagement relationship resolves to the same Product.
+3. Check that `orderItem.orderEventId` matches the parent `order.eventId`. The business `orderId` identifies the purchase separately.
+4. Test a two-line purchase with quantities two and one. Expect one order, two lines, three units and a total calculated from unit prices and quantities.
+5. Inspect Product Order Engagement, Sales Order Product Engagement and any transactional Sales Order and Sales Order Product mappings. Test existing Identity Resolution rules with anonymous, signed-in and shared-device scenarios before changing them.
+
+See Salesforce's [SDK event translation](https://developer.salesforce.com/docs/data/salesforce-interactions-sdk/guide/c360a-api-translating-sdk-events-to-web-connector-schemas.html) and [Website Connector mappings](https://developer.salesforce.com/docs/data/data-cloud-int/guide/c360-a-web-connector-data-mappings.html).
+
+## Audit and roadmap
+
+**Review baseline** — [0fc0673](https://github.com/ashokkumarboya93/zenkart/tree/0fc0673), 20 December 2026. The public review covered 15 product routes, the three zone selectors and sample widths from 320 to 1440 pixels. SDK behavior was checked with a simulated SDK. Live Data 360 ingestion, identity resolution, campaign delivery and GA4 receipt remain unverified.
+
+### Phase 1 — Correct the existing journey
+
+- [ ] Align homepage matching for the bare domain and `#/`. Match product URLs with query parameters.
+- [ ] Supply checkout and order page context without exposing order IDs. Distinguish a sign-in prompt from a genuine bag view. Review GA4's `/unavailable` fallback.
+- [ ] Check sitemap reinitialization after consent withdrawal. Explain the full scope of Accept All on the first banner.
+- [ ] Count one canonical purchase across custom and standard events. Link cancellations to the correct order.
+- [ ] Resume shopping actions after login, recover expired sessions and confirm order placement clearly.
+- [ ] Clarify external retailer links, add support and privacy information, and introduce regression tests.
+
+### Phase 2 — Improve shopping
+
+Preserve search context, add price filtering and a direct wishlist-to-bag action, improve product availability information and support default addresses. Prioritize password recovery before wider customer use. The current demo has no live stock, shipping updates or customer notification delivery.
+
+### Phase 3 — Introduce personalization
+
+Start with the existing hero zone after validating consent and page matching. Keep default content available when no experience is returned. Validate Product and identity relationships before adding recently viewed items, category-based content, featured and related recommendations. Cart and abandonment experiences also need reliable cart state, purchase suppression and appropriate activation permissions.
+
+## Manual smoke test
+
+Use the full local preview and synthetic accounts. The repository currently has no automated test script.
+
+1. Start with fresh browser storage. Reject optional cookies and check for optional events. Reopen Cookie Settings and test tracking, profile and contact permissions separately.
+2. Search for AirPods, sort by price and open a product. Check the hero, featured and related selectors on their respective pages.
+3. As a guest, open wishlist, bag, checkout and orders. Verify the sign-in prompt. Register, save a product, update the bag and reload.
+4. Add an address and place a demonstration order. Compare the order total with the bag, check the cleared bag and cancel the placed order.
+5. Sign out and use a second account. Confirm that the first customer's saved items, addresses and orders remain private.
+6. With a test SDK, inspect initialization, route matching, event counts and consent withdrawal. Record known gaps separately from regressions.
