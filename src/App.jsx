@@ -1,3 +1,4 @@
+import { orderRoute } from './sitemap.js'
 import { CardSkeletons } from './components/Discovery.jsx'
 import { X } from './components/Icons.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -50,7 +51,7 @@ function NavigationEffects({ salesforceTracking, signedIn }) {
   const pageType = product ? 'productDetail' : pagePath === '/' ? 'home'
     : pagePath === '/about' ? 'about' : ['/account', '/login', '/register'].includes(pagePath) ? 'account'
     : pagePath === '/checkout' ? 'checkout'
-    : pagePath === '/orders' ? 'orders' : /^\/orders\/[a-f0-9-]{36}$/.test(pagePath) ? 'orderDetail'
+    : pagePath === '/orders' ? 'orders' : orderRoute.test(pagePath) ? 'orderDetail'
     : pagePath === '/explore'
       ? (saved === 'wishlist' ? 'wishlist' : saved === 'bag' ? 'shoppingBag' : 'explore')
       : ''
@@ -69,8 +70,8 @@ function NavigationEffects({ salesforceTracking, signedIn }) {
   }, [pageType, pageUrl])
 
   useEffect(() => {
-    if (salesforceTracking) trackSalesforcePage({ url: pageUrl, type: pageType, product })
-  }, [salesforceTracking, pageType, pageUrl, product])
+    if (salesforceTracking) trackSalesforcePage({ url: pageUrl, type: pageType, product, visit: pathname })
+  }, [salesforceTracking, pageType, pageUrl, product, pathname])
 
   useEffect(() => {
     if (section) document.getElementById(section)?.scrollIntoView()
@@ -155,7 +156,7 @@ export default function App() {
 
   const wishlistProps = { wishlist: wishlist.items, toggleWishlist }
   const productMatch = pathname.match(/^\/product\/([^/]+)$/i)
-  const orderMatch = pathname.match(/^\/orders\/([0-9a-f-]{36})$/i)
+  const orderMatch = pathname.match(orderRoute)
   let page
   switch (pathname.toLowerCase()) {
     case '/': page = <Home tracking={salesforceTracking} {...wishlistProps} />; break
@@ -173,12 +174,13 @@ export default function App() {
         : orderMatch ? <Orders key={orderMatch[1]} id={orderMatch[1]} />
           : <main id="main-content" className="shell interior"><div className="empty-state"><h1>Page unavailable</h1><Link className="button button-primary" to="/">Back to Home</Link></div></main>
   }
-  const gateTitle = pathname === '/checkout' ? 'Checkout'
-    : pathname === '/orders' || orderMatch ? 'Orders'
-      : pathname === '/explore' && saved === 'bag' ? 'Shopping Bag'
-        : pathname === '/explore' && saved === 'wishlist' ? 'Wishlist' : ''
+  const gatePath = pathname.toLowerCase()
+  const gateTitle = gatePath === '/checkout' ? 'Checkout'
+    : gatePath === '/orders' || orderMatch ? 'Orders'
+      : gatePath === '/explore' && saved === 'bag' ? 'Shopping Bag'
+        : gatePath === '/explore' && saved === 'wishlist' ? 'Wishlist' : ''
   if (gateTitle && !signedIn) {
-    page = <SignInRequired title={gateTitle} next={pathname === '/explore' ? '/explore?saved=' + saved : pathname}
+    page = <SignInRequired title={gateTitle} next={gatePath === '/explore' ? '/explore?saved=' + saved : pathname}
       ready={session.ready} error={session.error} />
   } else if (gateTitle === 'Wishlist' && wishlist.busy) {
     page = <main id="main-content" className="shell interior"><CardSkeletons /></main>

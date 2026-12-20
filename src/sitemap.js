@@ -1,204 +1,110 @@
+import { products } from './data/products.js'
 
-/**
- * ZenKart - Salesforce Personalization Sitemap
- * File: src/sitemap.js
- *
- * Responsibilities:
- * - Register Salesforce Sitemap after SDK initialization.
- * - Match ZenKart page types.
- * - Reinitialize Sitemap on SPA hash navigation.
- *
- * Event tracking and consent are handled by analytics.js.
- * Do not add duplicate Page View, Product View, or Cart events here.
- */
+const ids = new Set(products.map(product => product.id))
+export const orderRoute = /^\/orders\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i
 
-(function () {
-  "use strict";
-
-  const READY_FLAG = "__ZENKART_SI_READY__";
-  const REGISTERED_FLAG = "__ZENKART_SITEMAP_REGISTERED__";
-  const READY_EVENT = "zenkart:sf-sdk-ready";
-
-  function getSalesforceInteractions() {
-    return (
-      window.getSalesforceInteractions?.() ??
-      window.SalesforceInteractions
-    );
+export function matchPage(hash) {
+  const fragment = hash.slice(1)
+  const path = fragment.split('?')[0].replace(/\/+$/, '') || '/'
+  const saved = new URLSearchParams(fragment.includes('?') ? fragment.slice(fragment.indexOf('?') + 1) : '').get('saved')
+  switch (path.toLowerCase()) {
+    case '/': return 'Home Page'
+    case '/explore': return saved === 'wishlist' ? 'Wishlist' : saved === 'bag' ? 'Shopping Bag' : 'Explore'
+    case '/account': case '/login': case '/register': return 'Account'
+    case '/about': return 'About'
+    case '/checkout': return 'Checkout'
+    case '/orders': return 'Orders'
   }
+  if (orderRoute.test(path)) return 'Orders'
+  if (ids.has(path.match(/^\/product\/([^/]+)$/i)?.[1])) return 'Product Detail'
+  return null
+}
 
-  function route() {
-    return window.location.hash.slice(1).split("?")[0].replace(/\/+$/, "").toLowerCase() || "/";
+const zones = {
+  'Home Page': [
+    { name: 'home_hero_banner', selector: '#home-hero-banner' },
+    { name: 'home_featured_products', selector: '#home-featured-products' },
+  ],
+  'Product Detail': [{ name: 'pdp_related_products', selector: '#pdp-related-products' }],
+}
+
+const config = {
+  global: { listeners: [] },
+  pageTypes: ['Home Page', 'Wishlist', 'Shopping Bag', 'Product Detail', 'Explore', 'Account', 'About', 'Checkout', 'Orders']
+    .map(name => ({
+      name, isMatch: () => matchPage(window.location.hash) === name,
+      ...(zones[name] && { contentZones: zones[name] }),
+    })),
+}
+
+// The published Beacon also contains the former ready-event and hash listeners.
+// Use a module-owned lifecycle so those listeners stay dormant.
+let owner
+let pending
+let retry
+let enabled = false
+let lastHash
+let failed = false
+let generation = 0
+
+export function stopSitemap() {
+  enabled = false
+  clearTimeout(retry)
+  lastHash = undefined
+  window.removeEventListener('hashchange', navigate)
+}
+
+function navigate() {
+  if (enabled) startSitemap(owner)
+}
+
+export function startSitemap(sdk, allowRetry = true) {
+  if (!sdk) return
+  enabled = true
+  if (owner !== sdk) {
+    owner = sdk
+    window.__ZENKART_MAP_ACTIVE__ = false
+    lastHash = undefined
+    pending = null
+    failed = false
+    generation++
   }
-
-  function registerZenKartSitemap() {
-    const SI = getSalesforceInteractions();
-
-    if (!SI || typeof SI.initSitemap !== "function") {
-      console.warn("[ZenKart] Salesforce Sitemap SDK is unavailable.");
-      return false;
+  if (pending) return pending
+  clearTimeout(retry)
+  const hash = window.location.hash
+  const version = generation
+  let registering = false
+  pending = Promise.resolve().then(async () => {
+    if (!enabled || version !== generation) return
+    const existing = sdk.getSitemapConfig?.()
+    const current = existing ? existing.pageTypes === config.pageTypes : window.__ZENKART_MAP_ACTIVE__
+    if (failed || !current) {
+      registering = true
+      window.__ZENKART_MAP_ACTIVE__ = false
+      if (await sdk.initSitemap(config) === false) throw Error('Registration declined')
+      if (version !== generation) return
+      console.info('[ZenKart] Sitemap registered')
+    } else if (lastHash !== hash) {
+      await sdk.reinit()
     }
-
-    if (window[REGISTERED_FLAG]) {
-      return true;
+    if (version !== generation) return
+    failed = false
+    window.__ZENKART_MAP_ACTIVE__ = true
+    if (enabled) {
+      lastHash = hash
+      window.addEventListener('hashchange', navigate)
     }
-
-    const sitemapConfig = {
-      global: {
-        listeners: [],
-        onActionEvent: (actionEvent) => actionEvent,
-      },
-
-      pageTypes: [
-        // 1. Home Page
-        {
-          name: "Home Page",
-          contentZones: [
-            { name: "home_hero_banner", selector: "#home-hero-banner" },
-            { name: "home_featured_products", selector: "#home-featured-products" },
-          ],
-          isMatch: () =>
-            route() === "/",
-        },
-
-        // 2. Wishlist
-        {
-          name: "Wishlist",
-          isMatch: () => {
-            const hash = window.location.hash;
-            const params = new URLSearchParams(
-              hash.split("?")[1] || ""
-            );
-
-            return (
-              route() === "/explore" &&
-              params.get("saved") === "wishlist"
-            );
-          },
-        },
-
-        // 3. Shopping Bag
-        {
-          name: "Shopping Bag",
-          isMatch: () => {
-            const hash = window.location.hash;
-            const params = new URLSearchParams(
-              hash.split("?")[1] || ""
-            );
-
-            return (
-              route() === "/explore" &&
-              params.get("saved") === "bag"
-            );
-          },
-        },
-
-        // 4. Product Detail
-        {
-          name: "Product Detail",
-          contentZones: [{ name: "pdp_related_products", selector: "#pdp-related-products" }],
-          isMatch: () =>
-            /^\/product\/[^/]+$/.test(route()),
-        },
-
-        // 5. Explore
-        {
-          name: "Explore",
-          isMatch: () => {
-            const hash = window.location.hash;
-            const params = new URLSearchParams(
-              hash.split("?")[1] || ""
-            );
-
-            return (
-              route() === "/explore" &&
-              !["wishlist", "bag"].includes(
-                params.get("saved")
-              )
-            );
-          },
-        },
-
-        // 6. Account
-        {
-          name: "Account",
-          isMatch: () =>
-            ["/account", "/login", "/register"].includes(route()),
-        },
-
-        // 7. About
-        {
-          name: "About",
-          isMatch: () =>
-            route() === "/about",
-        },
-
-        {
-          name: "Checkout",
-          isMatch: () => route() === "/checkout",
-        },
-        {
-          name: "Orders",
-          isMatch: () => /^\/orders(?:\/[0-9a-f-]{36})?$/.test(route()),
-        },
-      ],
-    };
-
-    let stopImplicitPageViews = () => {};
-    try {
-      const existing = SI.getSitemapConfig?.();
-      if (existing?.pageTypes?.length || existing?.pageTypeDefault) return true;
-
-      // React already sends the page view. Keep the deployed guard against an implicit duplicate.
-      const beforeSend = SI.DataCloud?.CustomEvents?.OnBeforeEventSend;
-      if (beforeSend) {
-        const suppressImplicitPageView = (event) => {
-          const action = event.detail?.actionEvent;
-          if (action?.pageView === true && !action.interaction) event.preventDefault();
-        };
-        document.addEventListener(beforeSend, suppressImplicitPageView);
-        stopImplicitPageViews = () => document.removeEventListener(beforeSend, suppressImplicitPageView);
-      }
-      Promise.resolve(SI.initSitemap(sitemapConfig)).catch((error) => {
-        stopImplicitPageViews();
-        window[REGISTERED_FLAG] = false;
-        console.error("[ZenKart] Sitemap registration failed:", error);
-      });
-
-      window[REGISTERED_FLAG] = true;
-
-      console.info("[ZenKart] Sitemap registered successfully.");
-
-      return true;
-    } catch (error) {
-      stopImplicitPageViews();
-      console.error(
-        "[ZenKart] Sitemap registration failed:",
-        error
-      );
-
-      return false;
-    }
-  }
-
-  // Register only after analytics.js initializes the SDK.
-  if (window[READY_FLAG]) {
-    registerZenKartSitemap();
-  } else {
-    window.addEventListener(
-      READY_EVENT,
-      registerZenKartSitemap,
-      { once: true }
-    );
-  }
-
-  // Reevaluate page types when the React hash route changes.
-  window.addEventListener("hashchange", () => {
-    if (!window[REGISTERED_FLAG] || !window.__ZENKART_TRACKING__) return;
-
-    const SI = getSalesforceInteractions();
-
-    if (typeof SI?.reinit === "function") {
-      Promise.resolve().then(() => SI.reinit()).catch(() => {});
-    }
-  });
-})();
+  }).catch(() => {
+    if (version !== generation) return
+    failed = registering
+    window.__ZENKART_MAP_ACTIVE__ = false
+    window.removeEventListener('hashchange', navigate)
+    console.warn('[ZenKart] Sitemap unavailable')
+    if (enabled && allowRetry) retry = setTimeout(() => startSitemap(sdk, false), 1000)
+  }).finally(() => {
+    if (version !== generation) return
+    pending = null
+    if (enabled && hash !== window.location.hash) navigate()
+  })
+  return pending
+}

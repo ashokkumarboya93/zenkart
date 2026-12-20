@@ -187,6 +187,12 @@
           "developerName": "sessionId",
           "dataType": "Text",
           "isDataRequired": true
+        },
+        {
+          "masterLabel": "interactionName",
+          "developerName": "interactionName",
+          "dataType": "Text",
+          "isDataRequired": false
         }
       ]
     },
@@ -597,6 +603,12 @@
           "developerName": "sessionId",
           "dataType": "Text",
           "isDataRequired": true
+        },
+        {
+          "masterLabel": "interactionName",
+          "developerName": "interactionName",
+          "dataType": "Text",
+          "isDataRequired": false
         }
       ]
     },

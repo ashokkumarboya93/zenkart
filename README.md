@@ -134,9 +134,9 @@ The local sitemap defines **nine page types**. Home Page, Wishlist, Shopping Bag
 
 At the audit baseline, React supplied `data-sf-page-type` and `data-sf-page-url` for seven contexts. Checkout and Orders lacked these values. Product data uses `data-sf-product-*`, `data-sf-price` and `data-sf-currency`. The bag exposes JSON in `data-sf-bag-items`. Search uses `data-sf-search` and `data-sf-result-count`.
 
-React owns Salesforce event dispatch. The local Sitemap registers after the SDK is ready, matches the committed hash route, and asks Salesforce to reevaluate on navigation. A connector-managed Sitemap that is already active keeps its own configuration.
+React owns Salesforce event dispatch. The local Sitemap registers after the SDK is ready, matches the committed hash route, and asks Salesforce to reevaluate on navigation. The app owns the active browser configuration and replaces stale local rules.
 
-Keep SDK initialization and event dispatch in `analytics.js`. The local sitemap listens for `zenkart:sf-sdk-ready` and checks `window.__ZENKART_SI_READY__`. Review the active connector configuration before changing Sitemap Builder.
+Keep SDK initialization and event dispatch in `analytics.js`. Analytics starts the local sitemap directly after SDK readiness. See [the integration audit](SALESFORCE_AUDIT.md) and [product master CSV](zenkart-products.csv). Review the active connector configuration before changing Sitemap Builder.
 
 | Zone | DOM selector | Component |
 | --- | --- | --- |

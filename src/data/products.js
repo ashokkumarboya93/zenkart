@@ -1,11 +1,11 @@
-export function salesforceProduct(product) {
+export function salesforceProduct(product, base = window.location.origin + window.location.pathname) {
   return {
     productId: product.id,
     productName: product.name,
     productCategory: product.category,
     price: product.price,
     currency: 'INR',
-    productUrl: new URL('#/product/' + encodeURIComponent(product.id), window.location.origin + window.location.pathname).href,
+    productUrl: new URL('#/product/' + encodeURIComponent(product.id), base).href,
   }
 }
 

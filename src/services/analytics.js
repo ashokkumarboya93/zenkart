@@ -1,3 +1,4 @@
+import { startSitemap, stopSitemap } from '../sitemap.js'
 import { products, salesforceProduct } from '../data/products.js'
 
 // Set VITE_GA_MEASUREMENT_ID in .env.local and restart Vite to configure GA4.
@@ -96,7 +97,7 @@ let consentRevision = 0
 let sdkWait
 let sdkInitialization
 let activeSdk
-let lastPageUrl
+let lastPageKey
 
 function readSalesforceConsent() {
   try {
@@ -123,14 +124,14 @@ function sdkConsent(sdk, tracking) {
 function applySalesforceConsent({ tracking, profile, contactDetails }) {
   const previous = getSalesforceConsent()
   const allowProfile = tracking && profile
-  window.__ZENKART_TRACKING__ = tracking
   savedSalesforceConsent = { tracking, profile: allowProfile, contactDetails: Boolean(allowProfile && contactDetails) }
   if (previous.tracking !== tracking || previous.profile !== allowProfile
     || previous.contactDetails !== savedSalesforceConsent.contactDetails) consentRevision += 1
   if (previous.tracking === tracking) return
-  if (!tracking) lastPageUrl = undefined
+  if (!tracking) { lastPageKey = undefined; stopSitemap() }
   if (activeSdk) {
     try { activeSdk.updateConsents(sdkConsent(activeSdk, tracking)) } catch { /* Website events stay gated locally. */ }
+    if (tracking) startSitemap(activeSdk)
   }
 }
 
@@ -156,6 +157,26 @@ function findSalesforceSdk() {
   } catch { /* A partially loaded beacon may not have an active instance yet. */ }
 }
 
+// Installed before init so even SDK-generated metadata uses a redacted order URL.
+function filterSalesforceSend(event) {
+  const { actionEvent, events = [] } = event.detail || {}
+  if (actionEvent?.pageView === true && !actionEvent.interaction) event.preventDefault()
+  const consent = getSalesforceConsent()
+  for (const row of events) {
+    // Preserve SDK consent metadata, including opt-out, while dropping queued optional sends.
+    if ((!consent.tracking && !['MetadataUpdate', 'consentLog'].includes(row.eventType))
+      || (!consent.profile && ['zenkartProfile', 'contactPointEmail'].includes(row.eventType))
+      || (!consent.contactDetails && ['contactPointPhone', 'contactPointAddress'].includes(row.eventType))) {
+      event.preventDefault()
+    }
+    // The current Beacon generates numeric 1 for the connector's Text field.
+    if (row.eventType === 'identity' && typeof row.isAnonymous === 'number') row.isAnonymous = String(row.isAnonymous)
+    if (typeof row.sourceUrl === 'string') {
+      row.sourceUrl = row.sourceUrl.replace(/#\/orders\/[^?#/]+.*$/i, '#/orders/detail')
+    }
+  }
+}
+
 async function getReadySalesforceSdk() {
   if (!getSalesforceConsent().tracking) return null
 
@@ -173,17 +194,18 @@ async function getReadySalesforceSdk() {
 
   return sdkInitialization ??= (async () => {
     const revision = consentRevision
+    const before = sdk.DataCloud?.CustomEvents?.OnBeforeEventSend
     try {
+      if (before) document.addEventListener(before, filterSalesforceSend)
       await sdk.init({ consents: sdkConsent(sdk, true) })
       if (revision !== consentRevision || !getSalesforceConsent().tracking) {
         sdk.updateConsents(sdkConsent(sdk, getSalesforceConsent().tracking))
       }
-      window.__ZENKART_TRACKING__ = getSalesforceConsent().tracking
       activeSdk = sdk
-      window.__ZENKART_SI_READY__ = true
-      window.dispatchEvent(new Event('zenkart:sf-sdk-ready'))
+      if (getSalesforceConsent().tracking) startSitemap(sdk)
       return sdk
     } catch {
+      if (before) document.removeEventListener(before, filterSalesforceSend)
       // Defer clearing the cache until after assignment, even if init throws synchronously.
       queueMicrotask(() => { sdkInitialization = undefined })
       return null
@@ -205,14 +227,15 @@ function customInteraction(name, fields = {}) {
   return { interaction: { name, eventType: 'zenkartInteraction', ...fields } }
 }
 
-export function trackSalesforcePage({ url, type, product }) {
+export function trackSalesforcePage({ url, type, product, visit = url }) {
   if (!url) {
-    lastPageUrl = undefined
+    lastPageKey = undefined
     return
   }
   return withSalesforce(async (sdk) => {
-    if (lastPageUrl === url || document.documentElement.dataset.sfPageUrl !== url) return
-    lastPageUrl = url
+    const pageKey = JSON.stringify([url, visit])
+    if (lastPageKey === pageKey || document.documentElement.dataset.sfPageUrl !== url) return
+    lastPageKey = pageKey
 
     // Invoke both sends on this route. A slow network request must not postpone its product event.
     const context = { pageType: type, pageUrl: url }
