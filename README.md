@@ -1,6 +1,6 @@
 # ZenKart
 
-[Live storefront](https://zenkart.dealsday.chatgpt.site/#/) · [Explore products](https://zenkart.dealsday.chatgpt.site/#/explore) · [Analytics and personalization](#analytics-and-personalization) · [Audit and roadmap](#audit-and-roadmap)
+[Live storefront](https://zenkart.dealsday.chatgpt.site/#/) · [Explore products](https://zenkart.dealsday.chatgpt.site/#/explore) · [Analytics and personalization](#analytics-and-personalization) · [Audit and roadmap](#historical-audit-and-roadmap)
 
 ZenKart is a storefront built with HTML, plain CSS, and JavaScript with React. Anyone can browse. Customers can sign in to save profile details and delivery addresses, keep a shopping bag, and place orders. Vite builds the frontend, and the JavaScript Worker handles authentication and D1 storage.
 
@@ -132,7 +132,7 @@ Customer Registration, Customer Login, Customer Logout, Bag Quantity Updated, Be
 
 The local sitemap defines **nine page types**. Home Page, Wishlist, Shopping Bag, Product Detail, Explore, Account, About, Checkout and Orders. Account groups login, registration and profile. Orders groups history and details.
 
-React currently supplies `data-sf-page-type` and `data-sf-page-url` for seven contexts. Checkout and Orders lack these values. Product data uses `data-sf-product-*`, `data-sf-price` and `data-sf-currency`. The bag exposes JSON in `data-sf-bag-items`. Search uses `data-sf-search` and `data-sf-result-count`.
+At the audit baseline, React supplied `data-sf-page-type` and `data-sf-page-url` for seven contexts. Checkout and Orders lacked these values. Product data uses `data-sf-product-*`, `data-sf-price` and `data-sf-currency`. The bag exposes JSON in `data-sf-bag-items`. Search uses `data-sf-search` and `data-sf-result-count`.
 
 React owns Salesforce event dispatch. The local Sitemap registers after the SDK is ready, matches the committed hash route, and asks Salesforce to reevaluate on navigation. A connector-managed Sitemap that is already active keeps its own configuration.
 
@@ -154,7 +154,25 @@ Keep SDK initialization and event dispatch in `analytics.js`. The local sitemap 
 
 See Salesforce's [SDK event translation](https://developer.salesforce.com/docs/data/salesforce-interactions-sdk/guide/c360a-api-translating-sdk-events-to-web-connector-schemas.html) and [Website Connector mappings](https://developer.salesforce.com/docs/data/data-cloud-int/guide/c360-a-web-connector-data-mappings.html).
 
-## Audit and roadmap
+## Storefront upgrade
+
+**Buy Now** adds one unit when absent, preserves the quantity of an existing bag line and opens checkout for the full bag. A guest can complete sign-in or registration in the same tab to resume the action. **Buy at Store** remains an external search. Recently Viewed stores up to four IDs locally under `zenkart-recently-viewed`. It is independent of Salesforce identity.
+
+The nine sitemap types now have React page coverage. Order detail URLs are normalized. The standard Salesforce order interaction is the canonical purchase. GA4 remains separate.
+
+### Optional decision configuration
+
+Set the following build variables to verified Salesforce Personalization Point API names. Leave them blank for local defaults. Restart Vite or rebuild after changes. A DOM zone does not configure a point.
+
+| Variable | Zone | Expected content in a matching personalization |
+| --- | --- | --- |
+| `VITE_SF_HERO_POINT` | `home_hero_banner` | `attributes` or first `data` row with headline, subheadline, imageUrl, ctaText and ctaUrl |
+| `VITE_SF_FEATURED_POINT` | `home_featured_products` | Ordered `data` rows with productId or id |
+| `VITE_SF_RELATED_POINT` | `pdp_related_products` | Same ordered product rows, excluding the current product |
+
+Use HTTPS images and same-store CTA routes. The app calls [Personalization.fetch](https://developer.salesforce.com/docs/marketing/einstein-personalization/guide/request-personalization-through-sitemap.html) only with tracking permission. Validate the response field mapping in the target organization. Existing content stays visible while waiting and on timeout.
+
+## Historical audit and roadmap
 
 **Review baseline** — [0fc0673](https://github.com/ashokkumarboya93/zenkart/tree/0fc0673), 20 December 2026. The public review covered 15 product routes, the three zone selectors and sample widths from 320 to 1440 pixels. SDK behavior was checked with a simulated SDK. Live Data 360 ingestion, identity resolution, campaign delivery and GA4 receipt remain unverified.
 

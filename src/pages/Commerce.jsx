@@ -94,7 +94,6 @@ function CheckoutForm({ shopping }) {
       })
       if (created) {
         shopping.clear()
-        trackSalesforceAction('Purchase', { currency: 'INR', price: order.total, quantity: order.items.reduce((sum, item) => sum + item.quantity, 0) })
         trackSalesforceOrder(order)
         trackEvent('purchase', { transaction_id: order.id, currency: 'INR', value: order.total,
           items: order.items.map(item => ({ ...analyticsItem({ ...item, id: item.productId }), quantity: item.quantity })) })

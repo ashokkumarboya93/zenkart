@@ -1,3 +1,4 @@
+import { CardSkeletons } from './components/Discovery.jsx'
 import { X } from './components/Icons.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, navigate, useLocation } from './navigation.jsx'
@@ -36,7 +37,7 @@ function SignInRequired({ title, next, ready, error }) {
 }
 
 // Navigation owns scrolling and page views. Query-only search and filter changes are kept on the same page.
-function NavigationEffects({ salesforceTracking }) {
+function NavigationEffects({ salesforceTracking, signedIn }) {
   const { pathname, search, key } = useLocation()
   const params = new URLSearchParams(search)
   const section = params.get('section')
@@ -48,6 +49,8 @@ function NavigationEffects({ salesforceTracking }) {
   const pagePath = pathname.toLowerCase()
   const pageType = product ? 'productDetail' : pagePath === '/' ? 'home'
     : pagePath === '/about' ? 'about' : ['/account', '/login', '/register'].includes(pagePath) ? 'account'
+    : pagePath === '/checkout' ? 'checkout'
+    : pagePath === '/orders' ? 'orders' : /^\/orders\/[a-f0-9-]{36}$/.test(pagePath) ? 'orderDetail'
     : pagePath === '/explore'
       ? (saved === 'wishlist' ? 'wishlist' : saved === 'bag' ? 'shoppingBag' : 'explore')
       : ''
@@ -55,8 +58,8 @@ function NavigationEffects({ salesforceTracking }) {
     : pageType === 'shoppingBag' ? '?saved=bag'
     : pageType === 'explore' && params.get('collection') === 'everyday' ? '?collection=everyday'
     : ''
-  const pageUrl = pageType
-    ? new URL('#' + (product ? '/product/' + product.id : pagePath) + pageQuery, window.location.origin + window.location.pathname).href
+  const pageUrl = pageType && (signedIn || !['wishlist', 'shoppingBag', 'checkout', 'orders', 'orderDetail'].includes(pageType))
+    ? new URL('#' + (product ? '/product/' + product.id : pageType === 'orderDetail' ? '/orders/detail' : pagePath) + pageQuery, window.location.origin + window.location.pathname).href
     : ''
 
   // Builder resolvers can read these after React commits each hash route.
@@ -104,6 +107,30 @@ export default function App() {
     if (!signedIn) navigate(authPath('/login', pathname))
     else wishlist.toggle(product)
   }
+  // Keep the intent in this tab across the login/register route transition.
+  const pendingBuy = useRef(null)
+  async function buyNow(product) {
+    if (!signedIn) {
+      pendingBuy.current = product
+      navigate(authPath('/login', pathname))
+      return
+    }
+    // Preserve a quantity the customer already chose in the bag.
+    if (shopping.cart[product.id] || await shopping.change(product, 1)) {
+      if (window.location.hash.split('?')[0] === '#/product/' + product.id) navigate('/checkout')
+    }
+  }
+  useEffect(() => {
+    const item = pendingBuy.current
+    if (!item || ['/login', '/register'].includes(pathname)) return
+    if (pathname !== '/product/' + item.id || !signedIn || shopping.error) {
+      pendingBuy.current = null
+    } else if (shopping.loaded && !shopping.busy) {
+      pendingBuy.current = null
+      buyNow(item)
+    }
+  }, [pathname, signedIn, shopping.loaded, shopping.busy, shopping.error])
+
   function changeBag(product) {
     if (!signedIn) navigate(authPath('/login', pathname))
     else shopping.change(product, bag.includes(product.id) ? 0 : 1)
@@ -131,7 +158,7 @@ export default function App() {
   const orderMatch = pathname.match(/^\/orders\/([0-9a-f-]{36})$/i)
   let page
   switch (pathname.toLowerCase()) {
-    case '/': page = <Home {...wishlistProps} />; break
+    case '/': page = <Home tracking={salesforceTracking} {...wishlistProps} />; break
     case '/explore': page = saved === 'bag'
       ? <Cart shopping={shopping} /> : <Explore {...wishlistProps} bag={bag} />; break
     case '/about': page = <About />; break
@@ -142,7 +169,7 @@ export default function App() {
     case '/orders': page = <Orders key="history" />; break
     default:
       page = productMatch
-        ? <ProductDetails id={productMatch[1]} {...wishlistProps} bag={bag} toggleBag={changeBag} bagBusy={shopping.busy} bagError={shopping.error} />
+        ? <ProductDetails key={productMatch[1]} tracking={salesforceTracking} buyNow={buyNow} id={productMatch[1]} {...wishlistProps} bag={bag} toggleBag={changeBag} bagBusy={!session.ready || shopping.busy} bagError={shopping.error} />
         : orderMatch ? <Orders key={orderMatch[1]} id={orderMatch[1]} />
           : <main id="main-content" className="shell interior"><div className="empty-state"><h1>Page unavailable</h1><Link className="button button-primary" to="/">Back to Home</Link></div></main>
   }
@@ -154,7 +181,7 @@ export default function App() {
     page = <SignInRequired title={gateTitle} next={pathname === '/explore' ? '/explore?saved=' + saved : pathname}
       ready={session.ready} error={session.error} />
   } else if (gateTitle === 'Wishlist' && wishlist.busy) {
-    page = <main id="main-content" className="shell interior"><p role="status">Loading your wishlist…</p></main>
+    page = <main id="main-content" className="shell interior"><CardSkeletons /></main>
   }
 
   return (
@@ -165,7 +192,7 @@ export default function App() {
         main?.setAttribute('tabindex', '-1')
         main?.focus()
       }}>Skip to content</a>
-      <NavigationEffects salesforceTracking={salesforceTracking} />
+      <NavigationEffects signedIn={signedIn} salesforceTracking={salesforceTracking} />
       <Header wishlistCount={wishlist.items.length} bagCount={bag.length} signedIn={signedIn} />
       {signedIn && wishlist.error && <p className="shell account-error" role="alert">{wishlist.error}</p>}
       {page}

@@ -17,7 +17,7 @@ export function analyticsPage() {
   const path = window.location.hash.slice(1).split('?')[0] || '/'
   const knownPath = ['/', '/explore', '/about'].includes(path)
     || products.some(({ id }) => path === '/product/' + id)
-  const pagePath = knownPath ? path : '/unavailable'
+  const pagePath = knownPath || path === '/checkout' ? path : /^\/orders(?:\/|$)/.test(path) ? '/orders' : '/unavailable'
   return {
     page_path: pagePath,
     page_location: window.location.origin + window.location.pathname + '#' + pagePath,
@@ -123,6 +123,7 @@ function sdkConsent(sdk, tracking) {
 function applySalesforceConsent({ tracking, profile, contactDetails }) {
   const previous = getSalesforceConsent()
   const allowProfile = tracking && profile
+  window.__ZENKART_TRACKING__ = tracking
   savedSalesforceConsent = { tracking, profile: allowProfile, contactDetails: Boolean(allowProfile && contactDetails) }
   if (previous.tracking !== tracking || previous.profile !== allowProfile
     || previous.contactDetails !== savedSalesforceConsent.contactDetails) consentRevision += 1
@@ -177,6 +178,7 @@ async function getReadySalesforceSdk() {
       if (revision !== consentRevision || !getSalesforceConsent().tracking) {
         sdk.updateConsents(sdkConsent(sdk, getSalesforceConsent().tracking))
       }
+      window.__ZENKART_TRACKING__ = getSalesforceConsent().tracking
       activeSdk = sdk
       window.__ZENKART_SI_READY__ = true
       window.dispatchEvent(new Event('zenkart:sf-sdk-ready'))
@@ -306,4 +308,53 @@ export function trackSalesforceContactPointEmail(account) {
       user: { attributes: { eventType: 'contactPointEmail', email: account.email } },
     })
   }, true)
+}
+
+// Configure actual point API names separately from DOM zone names.
+const points = {
+  home_hero_banner: import.meta.env.VITE_SF_HERO_POINT,
+  home_featured_products: import.meta.env.VITE_SF_FEATURED_POINT,
+  pdp_related_products: import.meta.env.VITE_SF_RELATED_POINT,
+}
+const pending = new Map()
+
+export async function fetchSalesforceDecisions(zoneNames) {
+  const zones = Object.keys(points).filter(zone => zoneNames.includes(zone) && points[zone]?.trim())
+  if (!zones.length || !getSalesforceConsent().tracking) return null
+  const revision = consentRevision
+  const url = document.documentElement.dataset.sfPageUrl
+  const key = JSON.stringify([revision, url, zones])
+  if (pending.has(key)) return pending.get(key)
+
+  let expired = false
+  let timer
+  const valid = () => !expired && revision === consentRevision && getSalesforceConsent().tracking
+    && url === document.documentElement.dataset.sfPageUrl
+  async function request() {
+    const sdk = await getReadySalesforceSdk()
+    if (!valid() || typeof sdk?.Personalization?.fetch !== 'function') return null
+    const names = [...new Set(zones.map(zone => points[zone].trim()))]
+    const response = await sdk.Personalization.fetch(names)
+    if (!valid() || !Array.isArray(response?.personalizations)) return null
+    const result = {}
+    for (const zone of zones) {
+      const entry = response.personalizations.find(item => item?.personalizationPointName === points[zone].trim())
+      if (!entry) continue
+      const rows = Array.isArray(entry.data) ? entry.data : []
+      if (zone === 'home_hero_banner') {
+        result[zone] = { ...rows[0], ...entry.attributes }
+      } else {
+        result[zone] = rows.map(row => row?.productId ?? row?.id).filter(id => typeof id === 'string')
+      }
+    }
+    return Object.keys(result).length ? result : null
+  }
+  const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(null), 3500) })
+  const task = Promise.race([request(), timeout]).catch(() => null).finally(() => {
+    expired = true
+    clearTimeout(timer)
+    pending.delete(key)
+  })
+  pending.set(key, task)
+  return task
 }

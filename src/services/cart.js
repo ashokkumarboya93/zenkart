@@ -4,6 +4,7 @@ import { trackSalesforceAction, trackSalesforceBag } from './analytics.js'
 
 export function useCart(signedIn) {
   const [cart, setCart] = useState({})
+  const [loaded, setLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const revision = useRef(0)
@@ -15,7 +16,7 @@ export function useCart(signedIn) {
     setError('')
     try {
       const result = await accountRequest('cart')
-      if (revision.current === version) setCart(result.cart)
+      if (revision.current === version) { setCart(result.cart); setLoaded(true) }
     } catch (error) {
       if (revision.current === version) setError(error.message)
     } finally {
@@ -27,6 +28,7 @@ export function useCart(signedIn) {
     if (signedIn) reload()
     else {
       setCart({})
+      setLoaded(false)
       setError('')
       setBusy(false)
     }
@@ -47,6 +49,7 @@ export function useCart(signedIn) {
       setCart(updated)
       if (!previous || !quantity) trackSalesforceBag(product, Boolean(quantity), quantity || previous)
       else trackSalesforceAction('Bag Quantity Updated', { productId: product.id, quantity })
+      return true
     } catch (error) {
       if (version === revision.current) setError(error.message)
     } finally {
@@ -55,5 +58,5 @@ export function useCart(signedIn) {
     }
   }
 
-  return { cart: signedIn ? cart : {}, signedIn, busy, error, change, reload, clear: () => setCart({}) }
+  return { loaded, cart: signedIn ? cart : {}, signedIn, busy, error, change, reload, clear: () => setCart({}) }
 }

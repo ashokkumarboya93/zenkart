@@ -1,4 +1,6 @@
-import { ArrowDown, ArrowRight, ArrowUpRight } from '../components/Icons.jsx'
+import Hero from '../components/Hero.jsx'
+import { RecentlyViewed, recommendations, useDecisions } from '../components/Discovery.jsx'
+import { ArrowRight, ArrowUpRight } from '../components/Icons.jsx'
 import { useEffect } from 'react'
 import { Link } from '../navigation.jsx'
 import Media from '../components/Media.jsx'
@@ -11,44 +13,23 @@ import { analyticsItem, trackEvent } from '../services/analytics.js'
 const featured = products.filter((product) => product.featured)
 const trending = products.filter((product) => product.trending)
 
-export default function Home(wishlistProps) {
+export default function Home({ tracking, ...wishlistProps }) {
+  const decisions = useDecisions(tracking)
   useEffect(() => {
     trackEvent('view_item_list', { item_list_name: 'Trending', items: trending.map(analyticsItem) })
   }, [])
 
   return (
     <main id="main-content" className="shell home">
-      {/* Hero */}
-      <section id="home-hero-banner" data-content-zone="home_hero_banner" className="hero" aria-labelledby="hero-title">
-        <div className="hero-copy">
-          <h1 id="hero-title">
-            <span>Discover <br className="hero-break" />Better.</span>{' '}
-            <span className="hero-secondary-line">Shop Smarter.</span>
-          </h1>
-          <p>Explore thoughtfully selected products, discover trending finds and find something worth adding to your everyday life.</p>
-          <div className="hero-actions">
-            <Link className="button button-primary" to="/explore">Explore Collection <ArrowRight size={17} aria-hidden="true" /></Link>
-            <Link className="hero-trending" to="/?section=trending">Discover Trending <ArrowDown size={16} aria-hidden="true" /></Link>
-          </div>
-        </div>
-        <Link className="hero-feature" to="/explore?category=Watches" aria-label="Explore Watches">
-          <div className="hero-media">
-            <Media image="hero-watches" alt="Steel wristwatch resting diagonally on grooved graphite" fetchPriority="high" />
-          </div>
-          <span className="hero-feature-caption">
-            Explore Watches
-            <span className="hero-feature-icon"><ArrowUpRight size={19} aria-hidden="true" /></span>
-          </span>
-        </Link>
-      </section>
+      <Hero content={decisions?.home_hero_banner} />
 
       {/* Featured and trending catalogue lists */}
       <section id="home-featured-products" data-content-zone="home_featured_products" className="home-section" aria-labelledby="featured-title">
         <div className="section-heading">
-          <div><h2 id="featured-title">Selected For You</h2><p>Discover products worth exploring.</p></div>
+          <div><h2 id="featured-title">Curated For You</h2><p>Discover products worth exploring.</p></div>
           <Link className="quiet-link" to="/explore">Shop the edit <ArrowUpRight size={17} aria-hidden="true" /></Link>
         </div>
-        <ProductGrid products={featured} listName="Featured" {...wishlistProps} />
+        <ProductGrid products={recommendations(decisions?.home_featured_products, featured)} listName="Featured" {...wishlistProps} />
       </section>
       <section className="home-section" id="trending" aria-labelledby="trending-title">
         <div className="section-heading"><h2 id="trending-title">Trending Discoveries</h2></div>
@@ -87,6 +68,7 @@ export default function Home(wishlistProps) {
           <Link className="button button-primary" to="/explore?collection=everyday">Explore Collection <ArrowRight size={17} aria-hidden="true" /></Link>
         </div>
       </section>
+      <RecentlyViewed {...wishlistProps} />
     </main>
   )
 }

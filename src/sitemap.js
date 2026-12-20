@@ -53,7 +53,7 @@
             { name: "home_featured_products", selector: "#home-featured-products" },
           ],
           isMatch: () =>
-            window.location.hash.split("?")[0] === "#/",
+            ["", "#", "#/"].includes(window.location.hash.split("?")[0]),
         },
 
         // 2. Wishlist
@@ -94,7 +94,7 @@
           contentZones: [{ name: "pdp_related_products", selector: "#pdp-related-products" }],
           isMatch: () =>
             /^#\/product\/[^?]+$/.test(
-              window.location.hash
+              window.location.hash.split("?")[0].replace(/\/+$/, "")
             ),
         },
 
@@ -193,7 +193,7 @@
 
   // Reevaluate page types when the React hash route changes.
   window.addEventListener("hashchange", () => {
-    if (!window[REGISTERED_FLAG]) return;
+    if (!window[REGISTERED_FLAG] || !window.__ZENKART_TRACKING__) return;
 
     const SI = getSalesforceInteractions();
 
