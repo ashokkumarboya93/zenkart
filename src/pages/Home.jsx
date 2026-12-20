@@ -1,7 +1,7 @@
 import Hero from '../components/Hero.jsx'
 import { RecentlyViewed, recommendations, useDecisions } from '../components/Discovery.jsx'
 import { ArrowRight, ArrowUpRight } from '../components/Icons.jsx'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from '../navigation.jsx'
 import Media from '../components/Media.jsx'
 import { ProductLink, ProductPrice } from '../components/ProductCard.jsx'
@@ -13,6 +13,24 @@ import { analyticsItem, trackEvent } from '../services/analytics.js'
 const featured = products.filter((product) => product.featured)
 const trending = products.filter((product) => product.trending)
 
+function Arrivals(props) {
+  const [category, setCategory] = useState('All')
+  const items = category === 'All'
+    ? products.filter(item => item.spotlight)
+    : products.filter(item => item.newArrival && item.category === category)
+  return <section className="home-section arrivals" aria-labelledby="arrivals-title">
+    <div className="section-heading">
+      <h2 id="arrivals-title">New Arrivals</h2>
+      <Link className="quiet-link" to={category === 'All' ? '/explore' : '/explore?category=' + category}>View all</Link>
+    </div>
+    <div className="departments" role="group" aria-label="Browse arrivals by category">
+      {['All', ...categories.map(item => item.name)].map(name =>
+        <button key={name} aria-pressed={name === category} onClick={() => setCategory(name)}>{name}</button>)}
+    </div>
+    <ProductGrid products={items} listName="New Arrivals" {...props} />
+  </section>
+}
+
 export default function Home({ tracking, ...wishlistProps }) {
   const decisions = useDecisions(tracking)
   useEffect(() => {
@@ -23,14 +41,16 @@ export default function Home({ tracking, ...wishlistProps }) {
     <main id="main-content" className="shell home">
       <Hero content={decisions?.home_hero_banner} />
 
-      {/* Featured and trending catalogue lists */}
+      <Arrivals {...wishlistProps} />
+
       <section id="home-featured-products" data-content-zone="home_featured_products" className="home-section" aria-labelledby="featured-title">
         <div className="section-heading">
-          <div><h2 id="featured-title">Curated For You</h2><p>Discover products worth exploring.</p></div>
+          <div><h2 id="featured-title">Curated For You</h2><p>Standout picks from across the store.</p></div>
           <Link className="quiet-link" to="/explore">Shop the edit <ArrowUpRight size={17} aria-hidden="true" /></Link>
         </div>
         <ProductGrid products={recommendations(decisions?.home_featured_products, featured)} listName="Featured" {...wishlistProps} />
       </section>
+      <RecentlyViewed {...wishlistProps} />
       <section className="home-section" id="trending" aria-labelledby="trending-title">
         <div className="section-heading"><h2 id="trending-title">Trending Discoveries</h2></div>
         <div className="trending-grid">
@@ -68,7 +88,7 @@ export default function Home({ tracking, ...wishlistProps }) {
           <Link className="button button-primary" to="/explore?collection=everyday">Explore Collection <ArrowRight size={17} aria-hidden="true" /></Link>
         </div>
       </section>
-      <RecentlyViewed {...wishlistProps} />
+
     </main>
   )
 }

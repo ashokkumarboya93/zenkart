@@ -5,9 +5,12 @@ import Media from './Media.jsx'
 import { products } from '../data/products.js'
 
 const slides = [
-  ['Watches', 'Time, refined.', 'Steel bracelets, clean dials and a watch for every occasion.', 'hero-watches', 'A steel watch on sculpted graphite'],
-  ['Electronics', 'In your rhythm.', 'Find headphones and speakers for quiet mornings and late nights.', 'airpods-max', 'Apple AirPods Max headphones'],
-  ['Lifestyle', 'Carry less.', 'A daypack and everyday essentials for life on the move.', 'editorial', 'Black backpack with a minimal silhouette'],
+  ['Watches', 'Time, refined.', 'From brushed steel to soft leather, find a watch for every occasion.', 'hero-watches', 'Steel watch on sculpted graphite'],
+  ['Fashion', 'In motion.', 'Discover bold sneakers, tailored heels and easy weekend looks.', 'story-1', 'Black knit running shoe'],
+  ['Electronics', 'Sound on.', 'Headphones and speakers for the commute, the studio and home.', 'story-0', 'Over-ear headphones'],
+  ['Accessories', 'Final touches.', 'Find a new silhouette in sunglasses, jewellery and bags.', 'story-3', 'Round sunglasses reflected on marble'],
+  ['Grooming', 'A signature scent.', 'Explore fresh, floral and warm fragrances for day and evening.', 'story-2', 'Glass perfume bottle'],
+  ['Lifestyle', 'Pack light.', 'Daypacks and simple essentials for a well-organised day.', 'story-4', 'Minimal black backpack'],
 ].map(([label, headline, subheadline, image, alt]) => ({
   label, headline, subheadline, image, alt, ctaText: 'Explore ' + label, to: '/explore?category=' + label,
 }))
@@ -52,8 +55,11 @@ export default function Hero({ content }) {
   }, [index, stopped])
   const custom = content && ready?.content === content && index === 0
   const slide = custom ? ready.slide : slides[index]
-  return <section id="home-hero-banner" data-content-zone="home_hero_banner" className="hero"
-    aria-roledescription="carousel" aria-label="Collections" onMouseEnter={() => setHover(true)}
+  return <section id="home-hero-banner" data-content-zone="home_hero_banner" className="hero campaign"
+    aria-roledescription="carousel" aria-label="Collections" onKeyDown={event => {
+      if (event.key === "ArrowLeft") setIndex((index + slides.length - 1) % slides.length)
+      if (event.key === "ArrowRight") setIndex((index + 1) % slides.length)
+    }} onMouseEnter={() => setHover(true)}
     onMouseLeave={() => setHover(false)} onFocus={() => setFocus(true)}
     onBlur={event => setFocus(event.currentTarget.contains(event.relatedTarget))}>
     <div className="hero-copy">
@@ -64,15 +70,16 @@ export default function Hero({ content }) {
       </div>
       <Link className="button button-primary" to={slide.to}>{slide.ctaText}</Link>
       <div className="slide-controls">
-        <button aria-label="Previous slide" onClick={() => setIndex((index + 2) % 3)}><ArrowLeft size={17} /></button>
+        <span className="slide-position">0{index + 1} / 0{slides.length}</span>
+        <button aria-label="Previous slide" onClick={() => setIndex((index + slides.length - 1) % slides.length)}><ArrowLeft size={17} /></button>
         {slides.map((item, i) => <button key={item.label} className="marker" aria-label={'Slide ' + (i + 1)}
           aria-current={i === index} onClick={() => setIndex(i)} />)}
-        <button aria-label="Next slide" onClick={() => setIndex((index + 1) % 3)}><ArrowRight size={17} /></button>
+        <button aria-label="Next slide" onClick={() => setIndex((index + 1) % slides.length)}><ArrowRight size={17} /></button>
         <button onClick={() => pause(!paused)}>{paused ? 'Play' : 'Pause'}</button>
       </div>
     </div>
     <Link className="hero-feature" to={slide.to} aria-label={slide.ctaText}>
-      <div className={'hero-media' + (index === 1 ? ' studio' : '')}>
+      <div className="hero-media" key={slide.image}>
         {custom ? <img src={slide.image} referrerPolicy="no-referrer" alt={slide.alt} onError={() => setReady(null)} />
           : <Media image={slide.image} alt={slide.alt} fetchPriority="high" />}
       </div>

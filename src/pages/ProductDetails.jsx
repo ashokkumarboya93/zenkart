@@ -43,7 +43,6 @@ export default function ProductDetails({ id, tracking, buyNow, wishlist, toggleW
           <p className="detail-description">{product.description}</p>
           <h2>Product highlights</h2>
           <ul className="highlights">{product.highlights.map((highlight) => <li key={highlight}><Check size={16} aria-hidden="true" />{highlight}</li>)}</ul>
-          <p className="retailer">Retailer <strong>{product.retailer}</strong></p>
           <div className="detail-actions">
             <button className="button button-primary" disabled={bagBusy} onClick={() => buyNow(product)}>Buy Now</button>
             <button className="button button-secondary" type="button" data-sf-action={saved ? 'wishlistRemove' : 'wishlistAdd'} aria-pressed={saved} onClick={() => toggleWishlist(product)}>
@@ -53,7 +52,7 @@ export default function ProductDetails({ id, tracking, buyNow, wishlist, toggleW
               <ShoppingBag size={18} fill={inBag ? 'currentColor' : 'none'} />{inBag ? 'Remove from Bag' : 'Add to Bag'}
             </button>
           </div>
-          <p className="detail-disclosure"><a className="quiet-link" data-sf-action="affiliateClick" href={product.affiliateUrl} target="_blank" rel="noopener noreferrer sponsored" onClick={() => trackAffiliateClick(product)}>Buy at Store <ArrowUpRight size={16} /></a> You will be redirected to an external retailer.</p>
+          <p className="detail-disclosure"><a className="quiet-link" data-sf-action="affiliateClick" href={product.affiliateUrl} target="_blank" rel="noopener noreferrer sponsored" onClick={() => trackAffiliateClick(product)}>Buy at Store <ArrowUpRight size={16} /></a> You will be redirected to an external retailer ({product.retailer}).</p>
           {bagError && <p className="account-error" role="alert">{bagError}</p>}
           <p className="detail-disclosure">Sample prices and ratings. Check the retailer for current pricing and availability.</p>
           <p className="detail-disclosure">Some links may earn ZenKart a commission at no additional cost to you.</p>

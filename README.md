@@ -23,7 +23,7 @@ Use synthetic accounts for testing. The local preview includes the Salesforce Be
 
 ## Storefront routes
 
-Append each hash route to the live origin or local preview URL. The current catalogue contains 15 products in six categories.
+Append each hash route to the live origin or local preview URL. The current catalogue contains 36 products in six categories.
 
 | Page | Route | Behavior |
 | --- | --- | --- |
@@ -147,12 +147,18 @@ Keep SDK initialization and event dispatch in `analytics.js`. The local sitemap 
 ### Data 360 verification
 
 1. Compare the published schema with the local JSON. Check the custom records `zenkartInteraction` and `zenkartProfile` alongside the standard records.
-2. Verify all 15 Product records, their names, prices, categories, image URLs and destination URLs. Keep `product.id` stable across browsing, cart and order lines. Confirm the Product Browse Engagement relationship resolves to the same Product.
+2. Verify all 36 Product records, their names, prices, categories, image URLs and destination URLs. Keep `product.id` stable across browsing, cart and order lines. Confirm the Product Browse Engagement relationship resolves to the same Product.
 3. Check that `orderItem.orderEventId` matches the parent `order.eventId`. The business `orderId` identifies the purchase separately.
 4. Test a two-line purchase with quantities two and one. Expect one order, two lines, three units and a total calculated from unit prices and quantities.
 5. Inspect Product Order Engagement, Sales Order Product Engagement and any transactional Sales Order and Sales Order Product mappings. Test existing Identity Resolution rules with anonymous, signed-in and shared-device scenarios before changing them.
 
 See Salesforce's [SDK event translation](https://developer.salesforce.com/docs/data/salesforce-interactions-sdk/guide/c360a-api-translating-sdk-events-to-web-connector-schemas.html) and [Website Connector mappings](https://developer.salesforce.com/docs/data/data-cloud-int/guide/c360-a-web-connector-data-mappings.html).
+
+## Product discovery
+
+The homepage features six editorial slides and a New Arrivals grid with category filters. Each of the six categories has six products. Curated For You and You May Also Like retain their existing content zones. The middle Recently Viewed shelf appears after a product visit. Only products with verified alternate photographs show thumbnails.
+
+New catalogue photography comes from [DummyJSON](https://dummyjson.com/docs/products). The additional monochrome category banners use Unsplash photographs for [electronics](https://images.unsplash.com/photo-1505740420928-5e560c06d30e), [fashion](https://images.unsplash.com/photo-1542291026-7eec264c27ff), [grooming](https://images.unsplash.com/photo-1541643600914-78b084683601), [accessories](https://images.unsplash.com/photo-1511499767150-a48a237f0083), [lifestyle](https://images.unsplash.com/photo-1553062407-98eeb64c6a62).
 
 ## Storefront upgrade
 

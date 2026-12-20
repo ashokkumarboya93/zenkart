@@ -26,6 +26,10 @@
     );
   }
 
+  function route() {
+    return window.location.hash.slice(1).split("?")[0].replace(/\/+$/, "").toLowerCase() || "/";
+  }
+
   function registerZenKartSitemap() {
     const SI = getSalesforceInteractions();
 
@@ -53,7 +57,7 @@
             { name: "home_featured_products", selector: "#home-featured-products" },
           ],
           isMatch: () =>
-            ["", "#", "#/"].includes(window.location.hash.split("?")[0]),
+            route() === "/",
         },
 
         // 2. Wishlist
@@ -66,7 +70,7 @@
             );
 
             return (
-              hash.startsWith("#/explore") &&
+              route() === "/explore" &&
               params.get("saved") === "wishlist"
             );
           },
@@ -82,7 +86,7 @@
             );
 
             return (
-              hash.startsWith("#/explore") &&
+              route() === "/explore" &&
               params.get("saved") === "bag"
             );
           },
@@ -93,9 +97,7 @@
           name: "Product Detail",
           contentZones: [{ name: "pdp_related_products", selector: "#pdp-related-products" }],
           isMatch: () =>
-            /^#\/product\/[^?]+$/.test(
-              window.location.hash.split("?")[0].replace(/\/+$/, "")
-            ),
+            /^\/product\/[^/]+$/.test(route()),
         },
 
         // 5. Explore
@@ -108,7 +110,7 @@
             );
 
             return (
-              hash.startsWith("#/explore") &&
+              route() === "/explore" &&
               !["wishlist", "bag"].includes(
                 params.get("saved")
               )
@@ -120,25 +122,23 @@
         {
           name: "Account",
           isMatch: () =>
-            ["#/account", "#/login", "#/register"].includes(
-              window.location.hash.split("?")[0].replace(/\/+$/, "")
-            ),
+            ["/account", "/login", "/register"].includes(route()),
         },
 
         // 7. About
         {
           name: "About",
           isMatch: () =>
-            window.location.hash.startsWith("#/about"),
+            route() === "/about",
         },
 
         {
           name: "Checkout",
-          isMatch: () => window.location.hash.split("?")[0].replace(/\/+$/, "") === "#/checkout",
+          isMatch: () => route() === "/checkout",
         },
         {
           name: "Orders",
-          isMatch: () => /^#\/orders(?:\/|\?|$)/.test(window.location.hash),
+          isMatch: () => /^\/orders(?:\/[0-9a-f-]{36})?$/.test(route()),
         },
       ],
     };

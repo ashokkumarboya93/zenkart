@@ -48,25 +48,20 @@ export function Gallery({ product }) {
   const dialog = useRef(null)
   const [index, select] = useState(0)
   const images = [...new Set([product.image, ...(product.images || [])])]
-  // A detail crop gives single-photo products a second view without implying another angle.
-  const single = images.length === 1
-  const options = single ? [product.image, product.image] : images
-  const zoom = single && index === 1
-  const views = <div className="views">
-    {options.map((image, i) => <button key={i} className={single && i ? "crop" : ""}
-      aria-label={single ? (i ? "Detail crop" : "Full image") : "View image " + (i + 1)}
+  const views = images.length > 1 && <div className="views">
+    {images.map((image, i) => <button key={image} aria-label={'View image ' + (i + 1)}
       aria-pressed={index === i} onClick={() => select(i)}><Media image={image} alt="" /></button>)}
   </div>
   return <div className="gallery">
-    <button className={zoom ? "detail-image crop" : "detail-image"} aria-label="Enlarge product image" onClick={() => dialog.current.showModal()}>
-      <Media image={options[index]} alt={product.name} /><span aria-hidden="true">＋</span>
+    <button className="detail-image" aria-label="Enlarge product image" onClick={() => dialog.current.showModal()}>
+      <Media image={images[index]} alt={product.name} /><span aria-hidden="true">＋</span>
     </button>
     {views}
     <dialog ref={dialog} aria-label={product.name} onClick={event => {
       if (event.target === dialog.current) dialog.current.close()
     }}>
       <button className="button button-secondary" onClick={() => dialog.current.close()}>Close</button>
-      <div className={zoom ? "large-view crop" : "large-view"}><Media image={options[index]} alt={product.name} /></div>
+      <div className="large-view"><Media image={images[index]} alt={product.name} /></div>
       {views}
     </dialog>
   </div>
