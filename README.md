@@ -119,7 +119,7 @@ Copy `.env.example` to `.env.local` and set `VITE_GA_MEASUREMENT_ID` to your app
 | [index.html](index.html) | Loads the single Website Connector Beacon. Replace the existing script source when changing connectors. |
 | [src/services/analytics.js](src/services/analytics.js) | Owns SDK initialization, consent updates and event dispatch. GA4 uses separate permission checks. |
 | [src/App.jsx](src/App.jsx) | `NavigationEffects` supplies page context and coordinates page views. |
-| [src/sitemap.js](src/sitemap.js) | Registers page types and zones after SDK readiness and reevaluates hash navigation. |
+| [salesforce/sitemap.js](salesforce/sitemap.js) | Registers page types and zones after SDK readiness and reevaluates hash navigation. |
 | [web-connector-schema.json](web-connector-schema.json) | Local Web Connector schema with 11 standard records and two custom records. |
 
 The Beacon script loads independently of consent. Application event dispatch waits for tracking permission. Successful registration, login and profile saves attempt `zenkartProfile` and `contactPointEmail` when profile sharing is enabled. Phone and address events require the additional contact permission.
@@ -130,13 +130,11 @@ Customer Registration, Customer Login, Customer Logout, Bag Quantity Updated, Be
 
 ### Sitemap and content zones
 
-The local sitemap defines **nine page types**. Home Page, Wishlist, Shopping Bag, Product Detail, Explore, Account, About, Checkout and Orders. Account groups login, registration and profile. Orders groups history and details.
+The standalone Salesforce upload defines **nine page types**. Home Page, Wishlist, Shopping Bag, Product Detail, Explore, Account, About, Checkout and Orders. Account groups login, registration and profile. Orders groups history and details.
 
 At the audit baseline, React supplied `data-sf-page-type` and `data-sf-page-url` for seven contexts. Checkout and Orders lacked these values. Product data uses `data-sf-product-*`, `data-sf-price` and `data-sf-currency`. The bag exposes JSON in `data-sf-bag-items`. Search uses `data-sf-search` and `data-sf-result-count`.
 
-React owns Salesforce event dispatch. The local Sitemap registers after the SDK is ready, matches the committed hash route, and asks Salesforce to reevaluate on navigation. The app owns the active browser configuration and replaces stale local rules.
-
-Keep SDK initialization and event dispatch in `analytics.js`. Analytics starts the local sitemap directly after SDK readiness. See [the integration audit](SALESFORCE_AUDIT.md) and [product master CSV](zenkart-products.csv). Review the active connector configuration before changing Sitemap Builder.
+Salesforce serves the sitemap through the Beacon. The application owns consent, SDK initialization and event dispatch. Follow the [Sitemap Builder lab](SALESFORCE_SITEMAP_SETUP.md) and [schema and ingestion lab](SALESFORCE_SCHEMA_SETUP.md). The [product master](zenkart-products.csv) is a separate upload.
 
 | Zone | DOM selector | Component |
 | --- | --- | --- |
