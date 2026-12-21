@@ -9,6 +9,14 @@ Use the Chrome extension to build and test your configuration. The reviewed uplo
 3. Use a sandbox connection, synthetic data and this branch's build for practice. Use `npm run build`, `npm run db:local`, then `npm run preview`. Local D1 does not isolate Salesforce. For sandbox use the sandbox-provided script in a disposable checkout. Verify allowed domains and remove any extension injections before a clean production test.
 4. **Cutover matters.** Live baseline f573b04 owns a React sitemap and does not publish the new readiness signal. This branch removes that owner. Coordinate a separately approved app rollout and sitemap publication. If the app is upgraded while the CDN still contains `void 0;`, app events continue but no sitemap is registered. If the upload goes first, it waits for this branch's signal. Roll back the pair together if needed.
 
+### Local verification before upload
+
+1. Run `node --check salesforce/sitemap.js` for classic script syntax and `node scripts/test-salesforce.mjs` for simulated SDK failure, retry, consent and navigation. These cannot validate Salesforce upload acceptance.
+2. For the optional Chromium run, build and initialize local D1 as above and start `npm run preview -- --port 8799`. In another terminal run `node scripts/test-managed-browser.mjs "<saved placeholder c360a.min.js>" "<playwright-core/index.mjs>" "<Chromium executable>"` with local file paths. This requires the reviewed Beacon containing the placeholder, plus a separately installed Playwright Core and compatible browser. It substitutes the upload in memory, intercepts off-site requests and creates synthetic account and order data in local D1. It does not modify the CDN.
+3. Verify acceptance separately in the Website Connection after upload. Then verify execution with the published Beacon on a fresh page with the matching app release. A second injection in the same window reuses the existing wrapper and does not replace its configuration.
+
+The app signals readiness after SDK initialization and tracking opt-in. The wrapper allows one timed retry after failure. A later route, readiness signal or repeat evaluation can retry a failed registration. While a promise is pending, only the latest committed route needs replay. The examined Beacon returns immediately from `reinit()` and performs work internally. Wait for the expected `getSitemapResult()?.matchedConfig` in Debug before judging a transition. The wrapper cannot cancel work already started inside the SDK.
+
 ## B. Configure → Inject → Debug → Review & Download
 
 ### Configure

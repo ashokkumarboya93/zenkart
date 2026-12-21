@@ -1,8 +1,10 @@
 // Upload this complete classic script to the Website Connection. The app owns SDK init.
 (function () {
   'use strict'
-  if (window.__zenkartManagedMap) return
-  window.__zenkartManagedMap = true
+  if (window.__zenkartManagedMap) {
+    window.__zenkartManagedMap.resume?.()
+    return
+  }
 
   function product() {
     return document.querySelector('main.product-detail[data-sf-product-id]')?.dataset
@@ -70,15 +72,19 @@
   let running = false
   let lastHash
   let retry
+  let committedHash = window.location.hash
+  let revision = 0
 
   async function sync(allowRetry = true) {
     if (!window.__zenkartTrackingReady) {
       clearTimeout(retry)
+      revision++
       lastHash = undefined
       return
     }
-    const hash = window.location.hash
-    if (running || lastHash === hash) return
+    const hash = committedHash
+    const version = revision
+    if (running || lastHash === hash || window.location.hash !== hash) return
     clearTimeout(retry)
     running = true
     try {
@@ -89,18 +95,22 @@
       } else {
         await sdk.reinit()
       }
-      if (window.__zenkartTrackingReady) lastHash = hash
+      if (version === revision && window.__zenkartTrackingReady) lastHash = hash
     } catch {
       console.warn('[ZenKart] Managed sitemap unavailable')
       if (allowRetry && window.__zenkartTrackingReady) retry = setTimeout(() => sync(false), 1000)
     } finally {
       running = false
-      if (window.location.hash !== hash) sync()
+      if (committedHash !== hash || version !== revision) sync()
     }
   }
 
   // The router already listens to hashchange. Wait for the new DOM to be committed.
-  window.addEventListener('zenkart:route-committed', () => sync())
+  window.__zenkartManagedMap = { resume: () => sync() }
+  window.addEventListener('zenkart:route-committed', () => {
+    committedHash = window.location.hash
+    sync()
+  })
   window.addEventListener('zenkart:tracking-changed', () => sync())
   sync()
 })()

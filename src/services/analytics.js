@@ -176,8 +176,11 @@ function filterSalesforceSend(event) {
     }
     // The current Beacon generates numeric 1 for the connector's Text field.
     if (row.eventType === 'identity' && typeof row.isAnonymous === 'number') row.isAnonymous = String(row.isAnonymous)
-    if (typeof row.sourceUrl === 'string') {
-      row.sourceUrl = row.sourceUrl.replace(/#\/orders\/[^?#/]+.*$/i, '#/orders/detail')
+    for (const key of ['sourceUrl', 'sourceUrlReferrer']) {
+      if (typeof row[key] !== 'string') continue
+      row[key] = row[key]
+        .replace(/#\/orders\/[^?#/]+.*$/i, '#/orders/detail')
+        .replace(/(#\/(?:login|register|account)\/?)\?.*$/i, '$1')
     }
   }
 }

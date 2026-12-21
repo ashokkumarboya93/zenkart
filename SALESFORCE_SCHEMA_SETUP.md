@@ -46,6 +46,20 @@ A product visit emits Page View and View Catalog Object. Filter-only URL changes
 
 Profile payloads use `user.attributes.eventType` plus the listed fields. Never configure a form scraper for identity, credentials or address data. Device ID groups browser activity, and cannot prove customer identity. A shipping recipient may be someone else. Keep Identity Resolution unchanged.
 
+### Event ownership and consent
+
+All business rows above require tracking. The SDK can still send consent metadata on withdrawal. In `src/services/analytics.js`, React supplies the interaction name, pageType and pageUrl for custom interactions. The sitemap fills only missing page fields from the document and missing Product name, category, price, currency and URL from the same product ID. It supplies no cart, order, profile or contact fields. The SDK serializes standard events and parent links. Count Purchase on the order record only, even if a line also carries the name.
+
+| Source under src/ | Trigger |
+| --- | --- |
+| App.jsx and services/analytics.js | Committed route, page context, catalogue view and newly granted profile sharing |
+| pages/Explore.jsx, components/ProductCard.jsx and pages/ProductDetails.jsx | Category, search, product card, related card and retailer actions |
+| services/wishlist.js and services/cart.js | Confirmed wishlist and bag mutations |
+| pages/Commerce.jsx | Checkout, successful response with `created` for Purchase, successful cancellation |
+| pages/Account.jsx and pages/Profile.jsx | Authentication, profile save and address save |
+
+Email shares the profile permission. Phone and address also require contactDetails. The pre-send filter masks order details and strips account, login and registration queries from source and referrer URLs, including encoded return routes. This does not change the browser route or remove the required orderId from the purchase.
+
 ## F. Verify transmission
 
 1. Turn off Builder injection. Open DevTools → Network, preserve the log, filter for `/web/events/` and use synthetic data. Reject optional cookies. Expect no optional interactions. Beacon download is separate from tracking.

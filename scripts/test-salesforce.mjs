@@ -12,7 +12,8 @@ assert.doesNotMatch(script, /\b(import|export|require|React|Vite)\b/)
 let config, attempts = 0, reinit = 0, current
 document.querySelector = selector => selector === 'main.product-detail[data-sf-product-id]' && current
   ? {dataset:{sfProductId:current.id, sfProductName:current.name, sfPrice:String(current.price)}} : null
-const context = {window,document,URLSearchParams,setTimeout,clearTimeout,console}
+const warnings = []
+const context = {window,document,URLSearchParams,setTimeout,clearTimeout,console:{warn:msg=>warnings.push(msg)}}
 const tick = () => new Promise(resolve => setImmediate(resolve))
 window.SalesforceInteractions = {
   initSitemap(next) {
@@ -28,7 +29,10 @@ assert.equal(attempts,0)
 window.__zenkartTrackingReady = true
 const notify = () => window.dispatchEvent(new Event('zenkart:tracking-changed'))
 notify()
-await tick()
+await new Promise(resolve=>setTimeout(resolve,1100))
+assert.equal(attempts,2)
+assert.deepEqual(warnings,['[ZenKart] Managed sitemap unavailable'])
+runInNewContext(script,context)
 notify()
 notify()
 await tick()
@@ -76,6 +80,32 @@ notify()
 await tick()
 assert.equal(reinit,2)
 assert.equal(attempts,2)
+// An uncommitted hash must not consume the next route's evaluation.
+let finish
+const visits = []
+window.SalesforceInteractions.reinit = () => {
+  visits.push(window.location.hash)
+  return new Promise(resolve => { finish = resolve })
+}
+window.location.hash = '#/explore'
+commit()
+window.location.hash = '#/product/airpods'
+finish()
+await tick()
+assert.deepEqual(visits,['#/explore'])
+commit()
+window.location.hash = '#/checkout'
+commit()
+window.location.hash = '#/orders'
+commit()
+finish()
+await tick()
+assert.deepEqual(visits,['#/explore','#/product/airpods','#/orders'])
+finish()
+await tick()
+const unrelated = {type:'Product',id:'unrelated'}
+config.global.onActionEvent({interaction:{catalogObject:unrelated}})
+assert.equal(unrelated.attributes,undefined)
 window.__zenkartTrackingReady = false
 notify()
 
@@ -134,6 +164,10 @@ assert.equal(starts, 2)
 assert.deepEqual(sends.map(e => e.interaction.name), ['Page View','Home Page View'])
 const implicit = new CustomEvent('test-before',{cancelable:true,detail:{actionEvent:{pageView:true}}})
 assert.equal(document.dispatchEvent(implicit), false)
+const sensitive = {sourceUrl:'https://example.test/#/login?next='+encodeURIComponent(order.slice(1)),sourceUrlReferrer:order}
+document.dispatchEvent(new CustomEvent('test-before',{detail:{events:[sensitive]}}))
+assert.equal(sensitive.sourceUrl,'https://example.test/#/login')
+assert.equal(sensitive.sourceUrlReferrer,'#/orders/detail')
 const user = {name:'Test',email:'test@example.invalid',phone:'123'}
 await api.trackSalesforceProfile(user)
 assert.equal(sends.length, 2)
