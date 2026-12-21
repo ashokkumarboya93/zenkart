@@ -1,8 +1,7 @@
-import { orderRoute } from './sitemap.js'
 import { CardSkeletons } from './components/Discovery.jsx'
 import { X } from './components/Icons.jsx'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, navigate, useLocation } from './navigation.jsx'
+import { orderRoute, Link, navigate, useLocation } from './navigation.jsx'
 import Header from './components/Header.jsx'
 import Footer from './components/Footer.jsx'
 import Home from './pages/Home.jsx'
@@ -67,7 +66,8 @@ function NavigationEffects({ salesforceTracking, signedIn }) {
   useLayoutEffect(() => {
     document.documentElement.dataset.sfPageType = pageType
     document.documentElement.dataset.sfPageUrl = pageUrl
-  }, [pageType, pageUrl])
+    window.dispatchEvent(new Event('zenkart:route-committed'))
+  }, [pageType, pageUrl, key])
 
   useEffect(() => {
     if (salesforceTracking) trackSalesforcePage({ url: pageUrl, type: pageType, product, visit: pathname })

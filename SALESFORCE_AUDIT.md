@@ -1,5 +1,7 @@
 # ZenKart Salesforce connector audit
 
+> Historical audit of the previous app-managed implementation. For this branch follow [managed sitemap setup](SALESFORCE_SITEMAP_SETUP.md) and [schema setup](SALESFORCE_SCHEMA_SETUP.md).
+
 21 December 2026 · baseline ee188f8 · branch `audit/salesforce-connector`
 
 ## Evidence and changes

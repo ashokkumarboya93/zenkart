@@ -1,4 +1,3 @@
-import { startSitemap, stopSitemap } from '../sitemap.js'
 import { products, salesforceProduct } from '../data/products.js'
 
 // Set VITE_GA_MEASUREMENT_ID in .env.local and restart Vite to configure GA4.
@@ -121,6 +120,12 @@ function sdkConsent(sdk, tracking) {
   }]
 }
 
+// The CDN upload may arrive before or after initialization. Publish readiness only.
+function publishTrackingState() {
+  window.__zenkartTrackingReady = Boolean(activeSdk && getSalesforceConsent().tracking)
+  window.dispatchEvent(new Event('zenkart:tracking-changed'))
+}
+
 function applySalesforceConsent({ tracking, profile, contactDetails }) {
   const previous = getSalesforceConsent()
   const allowProfile = tracking && profile
@@ -128,10 +133,10 @@ function applySalesforceConsent({ tracking, profile, contactDetails }) {
   if (previous.tracking !== tracking || previous.profile !== allowProfile
     || previous.contactDetails !== savedSalesforceConsent.contactDetails) consentRevision += 1
   if (previous.tracking === tracking) return
-  if (!tracking) { lastPageKey = undefined; stopSitemap() }
+  if (!tracking) lastPageKey = undefined
   if (activeSdk) {
     try { activeSdk.updateConsents(sdkConsent(activeSdk, tracking)) } catch { /* Website events stay gated locally. */ }
-    if (tracking) startSitemap(activeSdk)
+    publishTrackingState()
   }
 }
 
@@ -202,7 +207,7 @@ async function getReadySalesforceSdk() {
         sdk.updateConsents(sdkConsent(sdk, getSalesforceConsent().tracking))
       }
       activeSdk = sdk
-      if (getSalesforceConsent().tracking) startSitemap(sdk)
+      publishTrackingState()
       return sdk
     } catch {
       if (before) document.removeEventListener(before, filterSalesforceSend)
