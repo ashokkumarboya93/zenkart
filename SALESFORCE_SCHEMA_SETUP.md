@@ -80,3 +80,7 @@ Email shares the profile permission. Phone and address also require contactDetai
 Run `node --check salesforce/sitemap.js`, `node scripts/test-salesforce.mjs`, `node scripts/export-products.mjs --check` and `npm run build`. The registration test intentionally rejects the first attempt. For optional full output checks pass a private JSON array of synthetic serialized SDK events as the test script's first argument. Include all 13 types, with a synthetic partyIdentification fixture, and parent events for all items. Never commit a customer capture.
 
 References: [Salesforce schema upload](https://help.salesforce.com/s/articleView?id=mktg.persnl_qs_upload_an_event_schema.htm&language=en_US&type=5), [SDK event translation](https://developer.salesforce.com/docs/data/salesforce-interactions-sdk/guide/c360a-api-translating-sdk-events-to-web-connector-schemas.html), [stream monitoring](https://help.salesforce.com/s/articleView?id=data.c360_a_data_stream_schedule.htm&language=en_US&type=5), [Goods Product](https://developer.salesforce.com/docs/data/data-cloud-dmo-mapping/guide/c360dm-goods-product-dmo.html).
+
+## Release verification
+
+The schema from revision f573b04 passed validation against locally serialized test records for all 13 record types, including optional child interactionName fields and both parent links. The partyIdentification sample is synthetic. Confirm connector acceptance in Setup and inspect ingested parent and child rows in Data Explorer after rollout.

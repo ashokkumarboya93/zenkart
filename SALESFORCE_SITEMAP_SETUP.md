@@ -89,3 +89,7 @@ Open **Review & Download**, inspect the nine rules, three zones, resolver result
 2. Wait for publication, disable extension injection and reload with cache disabled. Inspect the script response for `__zenkartManagedMap` instead of the placeholder. A stale response suggests CDN delay or a different connection. Repeat Debug and the network and ingestion checks in the schema guide. An uploaded JavaScript file alone does not create campaigns, train recommendations or import a Builder project.
 
 Salesforce references: [Website Connector](https://help.salesforce.com/s/articleView?id=mktg.persnl_qs_configure_website_connector.htm&language=en_US&type=5), [Builder launch](https://help.salesforce.com/s/articleView?id=mktg.persnl_qs_sitemap_bldr_launch.htm&language=en_US&type=5), [tabs](https://help.salesforce.com/s/articleView?id=mktg.persnl_qs_sitemap_bldr_tabs.htm&language=en_US&type=5), [modes](https://help.salesforce.com/s/articleView?id=mktg.persnl_qs_sitemap_bldr_modes.htm&language=en_US&type=5), [SDK initialization and reinit](https://developer.salesforce.com/docs/data/salesforce-interactions-sdk/guide/c360a-api-initialization.html).
+
+## Release verification
+
+The upload file reviewed at Git revision da8aad9 passed the isolated Chromium run across nine page types, three rendered zones and 36 product routes. After publishing the app, compare the served bundle with the release build. After uploading the sitemap, confirm the published Beacon contains the wrapper and inspect the matched page in Builder Debug.
