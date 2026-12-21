@@ -14,7 +14,7 @@ export function useDecisions(tracking, productId) {
     if (!tracking) return
     let active = true
     const zones = productId ? ['pdp_related_products'] : ['home_hero_banner', 'home_featured_products']
-    fetchSalesforceDecisions(zones).then(value => { if (active) setContent(value) })
+    fetchSalesforceDecisions(zones, catalogue.get(productId)).then(value => { if (active) setContent(value) })
     return () => { active = false }
   }, [tracking, productId])
   return tracking ? content : null

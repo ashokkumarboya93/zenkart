@@ -141,7 +141,7 @@ for (const r of records) {
 
 // Bundle with test-only point names. No network, credentials or external test runner.
 const bundle = await build({entryPoints:['src/services/analytics.js'], bundle:true, write:false, format:'esm',
-  define:{'import.meta.env':JSON.stringify({VITE_SF_HERO_POINT:'hero', VITE_SF_FEATURED_POINT:'grid'})}})
+  define:{'import.meta.env':JSON.stringify({VITE_SF_HERO_POINT:'hero', VITE_SF_FEATURED_POINT:'grid', VITE_SF_RELATED_POINT:'related'})}})
 const api = await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 let starts = 0, requests = 0, respond
 const sends = []
@@ -186,6 +186,16 @@ respond({personalizations:[{personalizationPointName:'grid',data:[{id:'airpods'}
 const [result] = await both
 assert.equal(result.home_hero_banner.headline,'Example')
 assert.deepEqual(result.home_featured_products,['airpods'])
+window.SalesforceInteractions.Personalization.fetch = async (names, context) => {
+  assert.deepEqual(names,['related'])
+  assert.deepEqual(context,{anchorId:products[0].id,Category:products[0].category})
+  return {personalizations:[{personalizationPointName:'related',data:[
+    {GoodsProduct:{GoodsProductId:'airpods'}},{ssot__Id__c:'airpods-max'},{id:'backpack'}
+  ]}]}
+}
+assert.deepEqual((await api.fetchSalesforceDecisions(['pdp_related_products'],products[0])).pdp_related_products,
+  ['airpods','airpods-max','backpack'])
+window.SalesforceInteractions.Personalization.fetch = () => new Promise(resolve => {respond = resolve})
 const late = api.fetchSalesforceDecisions(zones)
 await new Promise(resolve => setImmediate(resolve))
 api.setSalesforceConsent({tracking:false})

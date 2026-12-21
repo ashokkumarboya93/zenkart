@@ -349,12 +349,15 @@ const points = {
 }
 const pending = new Map()
 
-export async function fetchSalesforceDecisions(zoneNames) {
+export async function fetchSalesforceDecisions(zoneNames, anchorProduct) {
   const zones = Object.keys(points).filter(zone => zoneNames.includes(zone) && points[zone]?.trim())
   if (!zones.length || !getSalesforceConsent().tracking) return null
   const revision = consentRevision
   const url = document.documentElement.dataset.sfPageUrl
-  const key = JSON.stringify([revision, url, zones])
+  const context = zones.includes('pdp_related_products') && anchorProduct
+    ? { anchorId: anchorProduct.id, Category: anchorProduct.category }
+    : undefined
+  const key = JSON.stringify([revision, url, zones, context])
   if (pending.has(key)) return pending.get(key)
 
   let expired = false
@@ -365,7 +368,7 @@ export async function fetchSalesforceDecisions(zoneNames) {
     const sdk = await getReadySalesforceSdk()
     if (!valid() || typeof sdk?.Personalization?.fetch !== 'function') return null
     const names = [...new Set(zones.map(zone => points[zone].trim()))]
-    const response = await sdk.Personalization.fetch(names)
+    const response = await sdk.Personalization.fetch(names, context)
     if (!valid() || !Array.isArray(response?.personalizations)) return null
     const result = {}
     for (const zone of zones) {
@@ -373,9 +376,12 @@ export async function fetchSalesforceDecisions(zoneNames) {
       if (!entry) continue
       const rows = Array.isArray(entry.data) ? entry.data : []
       if (zone === 'home_hero_banner') {
-        result[zone] = { ...rows[0], ...entry.attributes }
+        result[zone] = { ...rows[0], ...rows[0]?.attributes, ...entry.attributes }
       } else {
-        result[zone] = rows.map(row => row?.productId ?? row?.id).filter(id => typeof id === 'string')
+        result[zone] = rows.map(row => {
+          const item = row?.GoodsProduct ?? row
+          return item?.GoodsProductId ?? item?.ssot__Id__c ?? item?.productId ?? item?.id
+        }).filter(id => typeof id === 'string' && id.length > 0)
       }
     }
     return Object.keys(result).length ? result : null

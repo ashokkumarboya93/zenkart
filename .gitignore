@@ -4,3 +4,4 @@ dist
 .zenkart-build
 .env*
 !.env.example
+!.env.production
