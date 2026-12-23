@@ -16,7 +16,7 @@ import { useWishlist } from './services/wishlist.js'
 import { products } from './data/products.js'
 import {
   analyticsPage, getSalesforceConsent, hasAnalyticsConsent, hasSavedCookiePreferences, rememberCookiePreferences,
-  setAnalyticsConsent, setSalesforceConsent, subscribeSalesforceConsent, trackEvent, trackSalesforcePage,
+  setAnalyticsConsent, saveSalesforceChoice, subscribeSalesforceConsent, trackEvent, trackSalesforcePage,
   trackSalesforceProfile, trackSalesforceContactPointEmail,
 } from './services/analytics.js'
 
@@ -139,7 +139,7 @@ export default function App() {
   function savePreferences(analytics, salesforce) {
     const canShareProfile = session.account && salesforce.tracking && salesforce.profile && !getSalesforceConsent().profile
     setAnalyticsConsent(analytics)
-    setSalesforceConsent(salesforce)
+    saveSalesforceChoice(salesforce)
     if (canShareProfile) {
       trackSalesforceProfile(session.account)
       trackSalesforceContactPointEmail(session.account)

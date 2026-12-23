@@ -145,6 +145,22 @@ export function setSalesforceConsent(choice) {
   try { localStorage.setItem(salesforceConsentKey, JSON.stringify(savedSalesforceConsent)) } catch { /* Retain the choice in memory. */ }
 }
 
+// Called only for an explicit banner or footer decision. Native transitions already
+// produce a consentLog. A repeated choice needs its own acknowledgement.
+export async function saveSalesforceChoice(choice) {
+  const previous = getSalesforceConsent().tracking
+  const initialized = Boolean(activeSdk)
+  setSalesforceConsent(choice)
+  const sdk = await getReadySalesforceSdk(true)
+  if (!sdk || getSalesforceConsent().tracking !== choice.tracking) return
+  if (choice.tracking && initialized && previous === choice.tracking) {
+    const [consent] = sdkConsent(sdk, choice.tracking)
+    try {
+      await sdk.sendEvent({ interaction: { name: 'Tracking preference saved', eventType: 'consentLog', ...consent } })
+    } catch { /* The preference remains saved locally. */ }
+  }
+}
+
 export function subscribeSalesforceConsent(onChange) {
   function sync(event) {
     if (event.key !== salesforceConsentKey && event.key !== null) return
@@ -174,6 +190,18 @@ function filterSalesforceSend(event) {
       || (!consent.contactDetails && ['contactPointPhone', 'contactPointAddress'].includes(row.eventType))) {
       event.preventDefault()
     }
+    if (row.eventType === 'consentLog') {
+      if (row.status === 'opt-in') row.status = 'Opt In'
+      if (row.status === 'opt-out') row.status = 'Opt Out'
+      // Keep explicit acknowledgements within the connector consentLog schema.
+      for (const key of Object.keys(row)) {
+        if (!['eventType','category','status','purpose','provider','deviceId','sessionId','eventId','dateTime'].includes(key)) delete row[key]
+      }
+    }
+    if (row.eventType === 'identity' && String(row.isAnonymous) === '0') {
+      if (!consent.profile) event.preventDefault()
+      if (!consent.contactDetails) delete row.phoneNumber
+    }
     // The current Beacon generates numeric 1 for the connector's Text field.
     if (row.eventType === 'identity' && typeof row.isAnonymous === 'number') row.isAnonymous = String(row.isAnonymous)
     for (const key of ['sourceUrl', 'sourceUrlReferrer']) {
@@ -185,12 +213,12 @@ function filterSalesforceSend(event) {
   }
 }
 
-async function getReadySalesforceSdk() {
-  if (!getSalesforceConsent().tracking) return null
+async function getReadySalesforceSdk(consentOnly = false) {
+  if (!consentOnly && !getSalesforceConsent().tracking) return null
 
   // The only beacon lives in index.html. An async CDN snippet may finish after React.
   const sdk = findSalesforceSdk() ?? await (sdkWait ??= (async () => {
-    for (let attempt = 0; attempt < 80 && getSalesforceConsent().tracking; attempt++) {
+    for (let attempt = 0; attempt < 80 && (consentOnly || getSalesforceConsent().tracking); attempt++) {
       await new Promise((resolve) => window.setTimeout(resolve, 100))
       const available = findSalesforceSdk()
       if (available) return available
@@ -198,14 +226,14 @@ async function getReadySalesforceSdk() {
     sdkWait = undefined
     return null
   })())
-  if (!sdk || !getSalesforceConsent().tracking) return null
+  if (!sdk || (!consentOnly && !getSalesforceConsent().tracking)) return null
 
   return sdkInitialization ??= (async () => {
     const revision = consentRevision
     const before = sdk.DataCloud?.CustomEvents?.OnBeforeEventSend
     try {
       if (before) document.addEventListener(before, filterSalesforceSend)
-      await sdk.init({ consents: sdkConsent(sdk, true) })
+      await sdk.init({ consents: sdkConsent(sdk, getSalesforceConsent().tracking) })
       if (revision !== consentRevision || !getSalesforceConsent().tracking) {
         sdk.updateConsents(sdkConsent(sdk, getSalesforceConsent().tracking))
       }
@@ -319,7 +347,11 @@ export function trackSalesforceProfile(account) {
   if (!account?.name || !account.email) return
 
   return withSalesforce(async (sdk) => {
-    await sdk.sendEvent({
+    const identity = { eventType: 'identity', firstName: account.firstName, lastName: account.lastName,
+      email: account.email, isAnonymous: '0' }
+    if (getSalesforceConsent().contactDetails && account.phone) identity.phoneNumber = account.phone
+    // The Beacon assigns category, deviceId, sessionId, eventId and dateTime per row.
+    await Promise.all([sdk.sendEvent({ user: { attributes: identity } }), sdk.sendEvent({
       user: {
         attributes: {
           eventType: 'zenkartProfile',
@@ -327,7 +359,7 @@ export function trackSalesforceProfile(account) {
           email: account.email,
         },
       },
-    })
+    })])
   }, true)
 }
 
