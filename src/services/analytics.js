@@ -374,13 +374,15 @@ export function trackSalesforceProfile(account) {
   if (!account?.name || !account.email) return
 
   return withSalesforce(async (sdk) => {
-    const identity = { eventType: 'identity', firstName: account.firstName, lastName: account.lastName,
+    const customer = account.customerId ? { customerId: account.customerId } : {}
+    const identity = { ...customer, eventType: 'identity', firstName: account.firstName, lastName: account.lastName,
       email: account.email, isAnonymous: '0' }
     if (getSalesforceConsent().contactDetails && account.phone) identity.phoneNumber = account.phone
     // The Beacon assigns category, deviceId, sessionId, eventId and dateTime per row.
     await Promise.all([sdk.sendEvent({ user: { attributes: identity } }), sdk.sendEvent({
       user: {
         attributes: {
+          ...customer,
           eventType: 'zenkartProfile',
           fullName: account.name,
           email: account.email,

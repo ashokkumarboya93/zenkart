@@ -122,7 +122,7 @@ for (const [category,names] of Object.entries(expected)) {
 const contract = records.map(r=>[r.developerName,r.category,r.externalDataTranFields.map(f=>
   [f.developerName,f.dataType,f.isDataRequired,f.primaryIndexOrder])])
 assert.equal(createHash('sha256').update(JSON.stringify(contract)).digest('hex'),
-  '5a0508208c5ead846bc487c493de9f1020e194e7062afd0c013b2dd293aa10a4')
+  "d864d662bec931c4de3e4a8378c7c359097ecc801a7cbbf14650fb37f4ac9851")
 assert.equal(new Set(records.map(r => r.developerName)).size, 13)
 for (const r of records) {
   const fields = r.externalDataTranFields
@@ -168,13 +168,14 @@ const sensitive = {sourceUrl:'https://example.test/#/login?next='+encodeURICompo
 document.dispatchEvent(new CustomEvent('test-before',{detail:{events:[sensitive]}}))
 assert.equal(sensitive.sourceUrl,'https://example.test/#/login')
 assert.equal(sensitive.sourceUrlReferrer,'#/orders/detail')
-const user = {name:'Test',email:'test@example.invalid',phone:'123'}
+const user = {customerId:'ZK202601',name:'Test',email:'test@example.invalid',phone:'123'}
 await api.trackSalesforceProfile(user)
 assert.equal(sends.length, 2)
 api.setSalesforceConsent({tracking:true,profile:true})
 await api.trackSalesforceProfile(user)
 await api.trackSalesforceContactPointPhone(user)
 assert.equal(sends.length, 4)
+for (const event of sends.slice(2,4)) assert.equal(event.user.attributes.customerId,user.customerId)
 api.setSalesforceConsent({tracking:true,profile:true,contactDetails:true})
 await api.trackSalesforceContactPointPhone(user)
 assert.equal(sends.length, 5)

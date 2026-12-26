@@ -38,6 +38,24 @@ function profile(body) {
   return { name, email }
 }
 
+const assignedCustomerId = "(SELECT printf('ZK2026%02d', number) FROM customer_numbers WHERE account_id=accounts.id)"
+
+// Include both statements in the same D1 transaction as the new account.
+function assignCustomerId(db, id) {
+  return [
+    db.prepare('INSERT INTO customer_numbers(account_id) VALUES (?)').bind(id),
+    db.prepare(`UPDATE accounts SET customerId=${assignedCustomerId} WHERE id=? RETURNING customerId`).bind(id),
+  ]
+}
+
+async function backfillCustomerIds(db) {
+  if (!await db.prepare('SELECT 1 FROM accounts WHERE customerId IS NULL LIMIT 1').first()) return
+  await db.batch([
+    db.prepare('INSERT INTO customer_numbers(account_id) SELECT id FROM accounts WHERE customerId IS NULL ORDER BY rowid'),
+    db.prepare(`UPDATE accounts SET customerId=${assignedCustomerId} WHERE customerId IS NULL`),
+  ])
+}
+
 async function currentAccount(request, db) {
   const token = getCookie(request, sessionCookie)
   if (!token) return null
@@ -111,14 +129,16 @@ async function finish(request, db, action, url, body) {
     const { credential } = verified.registrationInfo
     account = { id: challenge.account_id, name: challenge.name, email: challenge.email }
     active = await session(db, account.id)
-    await db.batch([
+    const written = await db.batch([
       db.prepare('INSERT INTO accounts (id, name, email, marketing, whatsapp) VALUES (?, ?, ?, ?, ?)').bind(account.id, account.name, account.email, Number(body.optInEmail === true), Number(body.optInWhatsApp === true)),
       db.prepare('INSERT INTO passkeys (id, account_id, public_key, counter) VALUES (?, ?, ?, ?)')
         .bind(credential.id, account.id, Uint8Array.from(credential.publicKey).buffer, credential.counter),
       active.statement,
+      ...assignCustomerId(db, account.id),
     ])
+    account.customerId = written.at(-1).results[0].customerId
   } else {
-    const record = await db.prepare('SELECT passkeys.id, passkeys.public_key, passkeys.counter, accounts.id AS account_id, accounts.name, accounts.email FROM passkeys JOIN accounts ON accounts.id = passkeys.account_id WHERE passkeys.id = ?')
+    const record = await db.prepare('SELECT passkeys.id, passkeys.public_key, passkeys.counter, accounts.id AS account_id, accounts.name, accounts.email, accounts.customerId FROM passkeys JOIN accounts ON accounts.id = passkeys.account_id WHERE passkeys.id = ?')
       .bind(body.id).first()
     if (!record) return denied()
     let verified
@@ -129,7 +149,7 @@ async function finish(request, db, action, url, body) {
       })
     } catch { return denied() }
     if (!verified.verified || body.response.userHandle !== btoa(record.account_id).replace(/=+$/, '')) return denied()
-    account = { id: record.account_id, name: record.name, email: record.email }
+    account = { id: record.account_id, name: record.name, email: record.email, customerId: record.customerId }
     active = await session(db, account.id)
     await db.batch([
       db.prepare('UPDATE passkeys SET counter = max(counter, ?) WHERE id = ?').bind(verified.authenticationInfo.newCounter, record.id),
@@ -137,7 +157,7 @@ async function finish(request, db, action, url, body) {
     ])
   }
 
-  const response = reply({ account: { name: account.name, email: account.email } })
+  const response = reply({ account: { name: account.name, email: account.email, customerId: account.customerId } })
   response.headers.append('Set-Cookie', clearChallenge)
   response.headers.append('Set-Cookie', active.header)
   return response
@@ -145,13 +165,14 @@ async function finish(request, db, action, url, body) {
 
 export async function accountRequest(request, db) {
   try {
+    await backfillCustomerIds(db)
     const url = new URL(request.url)
     const route = url.pathname.slice('/api/account/'.length)
     if (route === 'profile' && request.method === 'GET') {
       const account = await currentAccount(request, db)
       return reply({ account: account ? accountDetails(account) : null })
     }
-    const commerce = (body) => commerceRequest(route, request.method, body, request, db, { reply, session, currentAccount, allowAttempt })
+    const commerce = (body) => commerceRequest(route, request.method, body, request, db, { reply, session, currentAccount, allowAttempt, assignCustomerId })
     if (request.method === 'GET' && (['cart','wishlist','addresses','orders'].includes(route) || route.startsWith('orders/'))) return await commerce({})
     if (request.method !== 'POST') return reply({ error: 'Method not allowed.' }, 405)
     if (request.headers.get('Origin') !== url.origin) return reply({ error: 'Request origin rejected.' }, 403)
@@ -191,7 +212,7 @@ export async function accountRequest(request, db) {
       if (!details) return reply({ error: 'Enter a valid name and email address.' }, 400)
       if (account.password_enabled) return reply({ error: 'Use My Profile to update your account.' }, 409)
       await db.prepare('UPDATE accounts SET name = ?, email = ? WHERE id = ?').bind(details.name, details.email, account.id).run()
-      return reply({ account: details })
+      return reply({ account: { ...details, customerId: account.customerId } })
     }
     if (!(await allowAttempt(request, db))) return reply({ error: 'Too many attempts. Try again in a few minutes.' }, 429)
     const [action, step] = route.split('/')

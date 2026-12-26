@@ -28,11 +28,11 @@ const safeOrder = row => ({ id: row.id, status: row.status === 'cancelled' ? 'Ca
   total: row.total_paise / 100, items: JSON.parse(row.items), address: JSON.parse(row.address) })
 
 export function accountDetails(row) {
-  return { name: row.name, email: row.email, firstName: row.first_name, lastName: row.last_name,
+  return { customerId: row.customerId, name: row.name, email: row.email, firstName: row.first_name, lastName: row.last_name,
     phone: row.phone, marketing: Boolean(row.marketing), optInEmail: Boolean(row.marketing), optInWhatsApp: Boolean(row.whatsapp), passwordEnabled: Boolean(row.password_enabled) }
 }
 
-export async function commerceRequest(route, method, body, request, db, { reply, session, currentAccount, allowAttempt }) {
+export async function commerceRequest(route, method, body, request, db, { reply, session, currentAccount, allowAttempt, assignCustomerId }) {
   const error = (message, status = 400) => reply({ error: message }, status)
   if (route === 'password/register' || route === 'password/login') {
     if (!await allowAttempt(request, db)) return error('Too many attempts. Try again in a few minutes.', 429)
@@ -63,17 +63,20 @@ export async function commerceRequest(route, method, body, request, db, { reply,
     const id = crypto.randomUUID()
     const name = p.firstName + ' ' + p.lastName
     const active = await session(db, id)
+    let customerId
     try {
-      await db.batch([
+      const written = await db.batch([
         db.prepare('INSERT INTO accounts (id,name,email,first_name,last_name,phone,marketing,whatsapp) VALUES (?,?,?,?,?,?,?,?)').bind(id,name,p.email,p.firstName,p.lastName,p.phone,Number(body.optInEmail === true),Number(body.optInWhatsApp === true)),
         db.prepare('INSERT INTO password_credentials (account_id,email,password_hash) VALUES (?,?,?)').bind(id,p.email,hash),
         active.statement,
+        ...assignCustomerId(db, id),
       ])
+      customerId = written.at(-1).results[0].customerId
     } catch (cause) {
       if (await db.prepare('SELECT account_id FROM password_credentials WHERE email=?').bind(p.email).first()) return error('An account already uses that email.',409)
       throw cause
     }
-    return reply({ account: { ...p, name, marketing:body.optInEmail === true, optInEmail:body.optInEmail === true, optInWhatsApp:body.optInWhatsApp === true, passwordEnabled:true } }, 201, { 'Set-Cookie': active.header })
+    return reply({ account: { ...p, name, customerId, marketing:body.optInEmail === true, optInEmail:body.optInEmail === true, optInWhatsApp:body.optInWhatsApp === true, passwordEnabled:true } }, 201, { 'Set-Cookie': active.header })
   }
 
   const account = await currentAccount(request, db)
@@ -99,7 +102,7 @@ export async function commerceRequest(route, method, body, request, db, { reply,
       if (await db.prepare('SELECT account_id FROM password_credentials WHERE email=? AND account_id<>?').bind(p.email,id).first()) return error('That email is already in use.',409)
       throw cause
     }
-    return reply({ account:{...p,name,marketing,optInEmail:marketing,optInWhatsApp:Boolean(body.optInWhatsApp ?? account.whatsapp),passwordEnabled:!!credential} })
+    return reply({ account:{...p,name,customerId:account.customerId,marketing,optInEmail:marketing,optInWhatsApp:Boolean(body.optInWhatsApp ?? account.whatsapp),passwordEnabled:!!credential} })
   }
 
   if (route === 'password/change') {

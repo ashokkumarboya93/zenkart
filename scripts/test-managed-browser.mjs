@@ -139,6 +139,9 @@ try {
   await page.waitForFunction(()=>rows.filter(r=>r.eventType==='identity' && r.isAnonymous==='0').length===3)
   const rows=await page.evaluate(()=>window.rows)
   const identities=rows.filter(r=>r.eventType==='identity' && r.isAnonymous==='0')
+  const customerId=identities[0].customerId
+  assert.match(customerId,/^ZK2026\d{2,}$/)
+  for(const row of rows.filter(r=>r.eventType==='zenkartProfile').concat(identities)) assert.equal(row.customerId,customerId)
   assert.equal(identities.length,3)
   for(const row of identities) {
     assert.equal(row.firstName,'Local')
@@ -201,6 +204,16 @@ try {
   await page.locator('#consent-save-preferences').click()
   await match('About')
   await page.waitForFunction(n=>rows.slice(n).some(r=>r.interactionName==='Page View'),count)
+  await visit('/account')
+  await button('Sign out')
+  await page.getByRole('heading',{name:'Sign in to ZenKart'}).waitFor()
+  await visit('/register')
+  await fields({firstName:'Second',lastName:'Fixture',email:'second-'+email,phone:'+12025550124',password,confirmPassword:password})
+  const secondRegistration=page.waitForResponse(r=>r.url().endsWith('/api/account/password/register'))
+  await button('Create account')
+  const next=(await (await secondRegistration).json()).account.customerId
+  assert.match(next,/^ZK2026\d{2,}$/)
+  assert.equal(Number(next.slice(6)),Number(customerId.slice(6))+1)
   assert.deepEqual(errors,[])
   console.log('Local order, cancellation, sign-in and withdrawal passed')
 } finally { await browser.close() }
