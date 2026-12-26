@@ -1,6 +1,8 @@
 ﻿import { useEffect, useRef, useState } from 'react'
 import { accountRequest } from './accountApi.js'
-import { trackSalesforceAction, trackSalesforceBag } from './analytics.js'
+import { trackSalesforceAction, trackSalesforceBag, trackCartSnapshot } from './analytics.js'
+
+import { products } from '../data/products.js'
 
 export function useCart(signedIn) {
   const [cart, setCart] = useState({})
@@ -44,11 +46,17 @@ export function useCart(signedIn) {
     setBusy(true)
     setError('')
     try {
-      const { cart: updated } = await accountRequest('cart/item', { productId: product.id, quantity })
+      const { cart: updated, cartId } = await accountRequest('cart/item', { productId: product.id, quantity })
       if (version !== revision.current) return
       setCart(updated)
-      if (!previous || !quantity) trackSalesforceBag(product, Boolean(quantity), quantity || previous)
-      else trackSalesforceAction('Bag Quantity Updated', { productId: product.id, quantity })
+      if (!previous || !quantity) trackSalesforceBag(product, Boolean(quantity), quantity || previous, cartId)
+      else {
+        trackSalesforceAction('Bag Quantity Updated', { productId: product.id, quantity })
+        const lines = products.filter(item => updated[item.id]).map(item => ({
+          catalogObjectId: item.id, catalogObjectType: 'Product', price: item.price, quantity: updated[item.id], currency: 'INR',
+        }))
+        trackCartSnapshot(cartId, lines)
+      }
       return true
     } catch (error) {
       if (version === revision.current) setError(error.message)

@@ -190,6 +190,9 @@ function filterSalesforceSend(event) {
       || (!consent.contactDetails && ['contactPointPhone', 'contactPointAddress'].includes(row.eventType))) {
       event.preventDefault()
     }
+    if (actionEvent?.interaction?.cartId && ['cart','cartItem','order'].includes(row.eventType)) {
+      row.cartId = actionEvent.interaction.cartId
+    }
     if (row.eventType === 'consentLog') {
       if (row.status === 'opt-in') row.status = 'Opt In'
       if (row.status === 'opt-out') row.status = 'Opt Out'
@@ -296,8 +299,9 @@ export function trackSalesforceAction(name, fields) {
   return withSalesforce((sdk) => sdk.sendEvent(customInteraction(name, { pageType, pageUrl, ...fields })))
 }
 
-export function trackSalesforceBag(product, added, quantity = 1) {
+export function trackSalesforceBag(product, added, quantity = 1, cartId) {
   return withSalesforce((sdk) => sdk.sendEvent({ interaction: {
+    cartId,
     name: added
       ? (sdk.CartInteractionName?.AddToCart ?? 'Add To Cart')
       : (sdk.CartInteractionName?.RemoveFromCart ?? 'Remove From Cart'),
@@ -305,10 +309,33 @@ export function trackSalesforceBag(product, added, quantity = 1) {
   } }))
 }
 
-export function trackSalesforceOrder(order) {
+export function trackCartSnapshot(cartId, lineItems) {
+  return withSalesforce(sdk => sdk.sendEvent({ interaction: {
+    name: sdk.CartInteractionName?.ReplaceCart ?? 'Replace Cart', cartId, lineItems,
+  } }))
+}
+
+export function trackOrderStatus(order, status) {
+  if (!order?.id || !status) return
+  const name = { cancelled: 'Order Cancelled', delivered: 'Order Delivered' }[status.toLowerCase()] ?? 'Order Status Updated'
+  return trackSalesforceAction(name, {orderId: order.id, orderStatus: status})
+}
+
+export async function trackChannelChoices(current, previous = {}) {
+  for (const [key, purpose] of [['optInEmail','ZenKart Email Subscription'], ['optInWhatsApp','ZenKart WhatsApp Subscription']]) {
+    if (typeof current[key] !== 'boolean' || current[key] === previous[key]) continue
+    await withSalesforce(sdk => sdk.sendEvent({interaction: {
+      eventType: 'consentLog', name: 'Channel preference saved', provider: 'ZenKart',
+      purpose, status: current[key] ? 'Opt In' : 'Opt Out',
+    }}))
+  }
+}
+
+export function trackSalesforceOrder(order, cartId) {
   const currency = "INR"
   return withSalesforce((sdk) => sdk.sendEvent({
     interaction: {
+      cartId,
       name: sdk.OrderInteractionName?.Purchase ?? "Purchase",
       order: {
         id: order.id,

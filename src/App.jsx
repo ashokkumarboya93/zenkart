@@ -166,7 +166,7 @@ export default function App() {
     case '/login':
     case '/register':
     case '/account': page = <Account session={session} />; break
-    case '/checkout': page = <Checkout shopping={shopping} />; break
+    case '/checkout': page = <Checkout shopping={shopping} session={session} />; break
     case '/orders': page = <Orders key="history" />; break
     default:
       page = productMatch

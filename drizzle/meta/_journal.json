@@ -22,6 +22,20 @@
       "when": 1797326400000,
       "tag": "0002_wishlist",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798000000000,
+      "tag": "0003_channels_fulfillment",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798000001000,
+      "tag": "0004_cart_id",
+      "breakpoints": true
     }
   ]
 }

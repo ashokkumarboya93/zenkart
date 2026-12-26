@@ -2,9 +2,15 @@
 import { UserRound } from '../components/Icons.jsx'
 import { Link } from '../navigation.jsx'
 import { accountRequest } from '../services/accountApi.js'
-import { trackSalesforceProfile, trackSalesforceContactPointEmail, trackSalesforceContactPointPhone, trackSalesforceContactPointAddress } from '../services/analytics.js'
+import { trackSalesforceProfile, trackSalesforceContactPointEmail, trackSalesforceContactPointPhone, trackSalesforceContactPointAddress, trackChannelChoices } from '../services/analytics.js'
 
-export const formValues = form => Object.fromEntries(new FormData(form))
+export const formValues = form => {
+  const values = Object.fromEntries(new FormData(form))
+  for (const key of ['optInEmail','optInWhatsApp']) {
+    if (form.elements[key]) values[key] = form.elements[key].checked
+  }
+  return values
+}
 
 export function Feedback({ error, message }) {
   return <>
@@ -23,6 +29,14 @@ export function PersonalFields({ account = {} }) {
     <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} defaultValue={account.email ?? ''} required /></label>
     <label>Phone Number<input name="phone" type="tel" autoComplete="tel" minLength={7} maxLength={24} defaultValue={account.phone ?? ''} required /></label>
   </>
+}
+
+export function ChannelPreferences({ account = {}, onChange }) {
+  return <fieldset className="commerce-panel"><legend>Communication preferences</legend>
+    {[['optInEmail','Receive order updates & exclusive offers via Email'],['optInWhatsApp','Receive order & cart alerts via WhatsApp']].map(([name,label]) =>
+      <label className="commerce-checkbox" key={name}><input type="checkbox" name={name} defaultChecked={Boolean(account[name])}
+        onChange={event => onChange?.(name,event.target.checked)} /> {label}</label>)}
+  </fieldset>
 }
 
 export function PasswordFields() {
@@ -134,13 +148,14 @@ export function Profile({ account, setAccount, onSignOut }) {
         return
       }
       if (path === 'password/change' && values.password !== values.confirmPassword) throw new Error('The passwords must match.')
-      const result = await accountRequest(path, { ...values, marketing: values.marketing === 'on' })
+      const result = await accountRequest(path, values)
       setAccount(result.account)
       if (form.elements.currentPassword) form.elements.currentPassword.value = ''
       if (path === 'details') {
-        trackSalesforceProfile(result.account)
-        trackSalesforceContactPointEmail(result.account)
-        trackSalesforceContactPointPhone(result.account)
+        await trackSalesforceProfile(result.account)
+        await trackSalesforceContactPointEmail(result.account)
+        await trackSalesforceContactPointPhone(result.account)
+        await trackChannelChoices(result.account, account)
       } else setPasswordOpen(false)
       setFeedback({ path, message: path === 'details' ? 'Profile saved.' : 'Password saved.' })
     } catch (error) { setFeedback({ path, error: error.message }) }
@@ -159,8 +174,7 @@ export function Profile({ account, setAccount, onSignOut }) {
           <form className="account-form" onSubmit={event => update('details', event)}>
             <PersonalFields account={account} />
             {account.passwordEnabled && <label>Current password <span>(only to change your email)</span><input name="currentPassword" type="password" autoComplete="current-password" maxLength={128} /></label>}
-            <h3>Communication preferences</h3>
-            <label className="commerce-checkbox"><input name="marketing" type="checkbox" defaultChecked={account.marketing} /> Email me offers and updates</label>
+            <ChannelPreferences account={account} />
             {feedback.path === 'details' && <Feedback {...feedback} />}
             <button className="button button-primary" disabled={Boolean(pending)}>Save profile</button>
           </form>

@@ -112,7 +112,7 @@ async function finish(request, db, action, url, body) {
     account = { id: challenge.account_id, name: challenge.name, email: challenge.email }
     active = await session(db, account.id)
     await db.batch([
-      db.prepare('INSERT INTO accounts (id, name, email) VALUES (?, ?, ?)').bind(account.id, account.name, account.email),
+      db.prepare('INSERT INTO accounts (id, name, email, marketing, whatsapp) VALUES (?, ?, ?, ?, ?)').bind(account.id, account.name, account.email, Number(body.optInEmail === true), Number(body.optInWhatsApp === true)),
       db.prepare('INSERT INTO passkeys (id, account_id, public_key, counter) VALUES (?, ?, ?, ?)')
         .bind(credential.id, account.id, Uint8Array.from(credential.publicKey).buffer, credential.counter),
       active.statement,
@@ -160,7 +160,7 @@ export async function accountRequest(request, db) {
       if (token) await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await hashToken(token)).run()
       return reply({ account: null }, 200, { 'Set-Cookie': cookie(sessionCookie, '', 0) })
     }
-    const commercePost = ['password/register','password/login','password/change','details','addresses/save','addresses/delete','cart/item','cart/merge','wishlist/item','orders/place','orders/cancel'].includes(route)
+    const commercePost = ['password/register','password/login','password/change','details','addresses/save','addresses/delete','cart/item','cart/merge','wishlist/item','orders/place','orders/cancel','orders/advance'].includes(route)
     if (!commercePost && !['profile', 'register/options', 'register/verify', 'login/options', 'login/verify'].includes(route)) {
       return reply({ error: 'Account action not found.' }, 404)
     }

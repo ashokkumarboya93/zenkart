@@ -95,6 +95,12 @@
           "developerName": "sourceUrlReferrer",
           "dataType": "Text",
           "isDataRequired": false
+        },
+        {
+          "masterLabel": "cartId",
+          "developerName": "cartId",
+          "dataType": "Text",
+          "isDataRequired": false
         }
       ]
     },
@@ -191,6 +197,12 @@
         {
           "masterLabel": "interactionName",
           "developerName": "interactionName",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "cartId",
+          "developerName": "cartId",
           "dataType": "Text",
           "isDataRequired": false
         }
@@ -509,6 +521,12 @@
         {
           "masterLabel": "sourceUrlReferrer",
           "developerName": "sourceUrlReferrer",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "cartId",
+          "developerName": "cartId",
           "dataType": "Text",
           "isDataRequired": false
         }
@@ -1334,6 +1352,18 @@
           "masterLabel": "quantity",
           "developerName": "quantity",
           "dataType": "Number",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "orderId",
+          "developerName": "orderId",
+          "dataType": "Text",
+          "isDataRequired": false
+        },
+        {
+          "masterLabel": "orderStatus",
+          "developerName": "orderStatus",
+          "dataType": "Text",
           "isDataRequired": false
         }
       ]

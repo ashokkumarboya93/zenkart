@@ -12,7 +12,7 @@ const upload = await readFile('salesforce/sitemap.js','utf8')
 const marker = source.lastIndexOf('void 0;')
 assert(marker > source.lastIndexOf('// SITEMAP AND INIT') && source.includes('// SITEMAP AND INIT'))
 const beacon = source.slice(0,marker) + upload + source.slice(marker+7)
-const origin = 'http://localhost:8799'
+const origin = 'http://localhost:' + (process.env.ZENKART_TEST_PORT || '8799')
 const browser = await chromium.launch({executablePath})
 try {
   const page = await browser.newPage({serviceWorkers:'block'})
@@ -91,6 +91,7 @@ try {
   }
   const email='audit-'+Date.now()+'@example.invalid',password=crypto.randomUUID()
   await fields({firstName:'Local',lastName:'Fixture',email,phone:'+12025550123',password,confirmPassword:password})
+  await page.locator('[name=optInEmail]').check()
   await button('Create account')
   await page.getByText('My Profile',{exact:true}).first().waitFor()
   await visit('/explore?saved=wishlist')
@@ -149,21 +150,44 @@ try {
   }
   assert.equal(rows.filter(r=>r.eventType==='order').length,1)
   const items=rows.filter(r=>r.eventType==='orderItem')
+  const order=rows.find(r=>r.eventType==='order')
+  assert(order.cartId)
+  assert(rows.filter(r=>['cart','cartItem'].includes(r.eventType)).every(r=>r.cartId===order.cartId))
+  const registration=rows.findIndex(r=>r.interactionName==='Customer Registration')
+  for(const purpose of ['ZenKart Email Subscription','ZenKart WhatsApp Subscription']){
+    assert(rows.slice(0,registration).some(r=>r.eventType==='consentLog' && r.purpose===purpose && r.status===(purpose.includes('Email')?'Opt In':'Opt Out')))
+  }
+  assert(rows.slice(0,registration).some(r=>r.eventType==='contactPointPhone'))
   assert.equal(items.length,1)
   assert.equal(items[0].orderEventId,rows.find(r=>r.eventType==='order').eventId)
   assert.equal(items[0].catalogObjectId,selected)
   assert.equal(items[0].quantity,2)
   assert.equal(rows.find(r=>r.interactionName==='Related Product Click').productId,selected)
-  assert.equal(rows.filter(r=>r.eventType==='cartItem').length,3)
+  assert.equal(rows.filter(r=>r.eventType==='cartItem').length,4)
   assert(rows.filter(r=>r.eventType==='cartItem').every(r=>r.catalogObjectId===selected))
   for(const name of ['Customer Registration','Customer Login','Customer Logout','Product Listing View',
     'Category View','Search','Product Click','Related Product Click','Affiliate Click','Wishlist Add',
     'Wishlist Remove','Bag Quantity Updated','View Bag','Begin Checkout','Order Cancelled']){
     assert.equal(rows.filter(r=>r.interactionName===name).length,1,name)
   }
-  assert.deepEqual(rows.filter(r=>r.eventType==='cart').map(r=>r.interactionName),['Add To Cart','Remove From Cart','Add To Cart'])
+  assert.deepEqual(rows.filter(r=>r.eventType==='cart').map(r=>r.interactionName),['Add To Cart','Remove From Cart','Add To Cart','Replace Cart'])
   assert(rows.every(r=>![r.pageUrl,r.sourceUrl,r.sourceUrlReferrer].some(url=>url?.includes(uuid))))
-  console.log([...new Set(rows.map(r=>r.interactionName||r.eventType))])
+  assert.equal(rows.find(r=>r.interactionName==='Order Cancelled').orderId,order.orderId)
+  await visit('/product/airpods')
+  await page.locator('[data-sf-action=bagAdd]').click()
+  await page.locator('[data-sf-action=bagRemove]').waitFor()
+  await visit('/checkout')
+  await page.locator('[name=optInWhatsApp]').check()
+  await button('Place Order')
+  for(const status of ['Processing','Shipped','Delivered']) {
+    await button('Demo: Mark '+status)
+    await page.waitForFunction(status=>rows.some(r=>r.orderStatus===status),status)
+  }
+  const second=await page.evaluate(()=>rows.filter(r=>r.eventType==='order').at(-1))
+  assert(second.cartId && second.cartId!==order.cartId)
+  assert(await page.evaluate(id=>rows.some(r=>r.orderId===id && r.interactionName==='Order Delivered'),second.orderId))
+  assert(await page.evaluate(()=>rows.some(r=>r.purpose==='ZenKart WhatsApp Subscription' && r.status==='Opt In')))
+  console.log('Channel receipts, cart rotation, purchase and delivery transitions passed')
   await page.locator('#consent-settings-footer').click()
   await page.getByLabel('Personalization Cookies').uncheck()
   await page.locator('#consent-save-preferences').click()

@@ -4,8 +4,8 @@ import { Link, navigate, useLocation, useSearchParams } from '../navigation.jsx'
 import { accountRequest } from '../services/accountApi.js'
 import { accountDestination, authPath } from '../services/session.js'
 import { passkeysSupported, registerPasskey, authenticateWithPasskey } from '../services/passkeys.js'
-import { trackEvent, trackSalesforceAction, trackSalesforceProfile, trackSalesforceContactPointEmail, trackSalesforceContactPointPhone } from '../services/analytics.js'
-import { Profile, PersonalFields, PasswordFields, Feedback, formValues } from './Profile.jsx'
+import { trackEvent, trackSalesforceAction, trackSalesforceProfile, trackSalesforceContactPointEmail, trackSalesforceContactPointPhone, trackChannelChoices } from '../services/analytics.js'
+import { Profile, ChannelPreferences, PersonalFields, PasswordFields, Feedback, formValues } from './Profile.jsx'
 
 export default function Account({ session }) {
   const { pathname } = useLocation()
@@ -48,18 +48,29 @@ function Authentication({ mode, next, loadError, onSuccess }) {
         const action = registering ? 'register' : 'login'
         const { options } = await accountRequest(action + '/options', values)
         const credential = await (registering ? registerPasskey(options) : authenticateWithPasskey(options))
-        result = await accountRequest(action + '/verify', credential)
+        result = await accountRequest(action + '/verify', registering ? {...credential,optInEmail:values.optInEmail,optInWhatsApp:values.optInWhatsApp} : credential)
         result = await accountRequest('profile').catch(() => result)
       } else {
         if (registering && values.password !== values.confirmPassword) throw new Error('The passwords must match.')
         result = await accountRequest('password/' + (registering ? 'register' : 'login'), values)
       }
       onSuccess(result.account)
-      trackSalesforceAction(registering ? 'Customer Registration' : 'Customer Login')
       trackEvent(registering ? 'sign_up' : 'login', { method: passkey ? 'passkey' : 'email' })
-      trackSalesforceProfile(result.account)
-      trackSalesforceContactPointEmail(result.account)
-      if (registering) trackSalesforceContactPointPhone(result.account)
+      const context = {pageType: 'account', pageUrl: document.documentElement.dataset.sfPageUrl}
+      async function emitAccountEvents() {
+        await trackSalesforceProfile(result.account)
+        await trackSalesforceContactPointEmail(result.account)
+        if (registering) {
+          await trackSalesforceContactPointPhone(result.account)
+          await trackChannelChoices(values)
+        }
+        await trackSalesforceAction(registering ? 'Customer Registration' : 'Customer Login', context)
+      }
+      // A blocked Beacon must not hold the completed authentication flow open.
+      let timer
+      try {
+        await Promise.race([emitAccountEvents(), new Promise(resolve => { timer = setTimeout(resolve, 1200) })])
+      } finally { clearTimeout(timer) }
       navigate(next || '/account', { replace: true })
     } catch (reason) {
       setError(passkey && (reason.name === 'NotAllowedError' || 'code' in reason)
@@ -81,6 +92,7 @@ function Authentication({ mode, next, loadError, onSuccess }) {
         {registering ? <PersonalFields /> : <label>Email<input name="email" type="email" autoComplete="username" maxLength={254} required /></label>}
         {registering ? <PasswordFields /> : <label>Password<input name="password" type="password" autoComplete="current-password" maxLength={128} required /></label>}
       </>}
+      {registering && <ChannelPreferences />}
       <Feedback error={error} />
       <button className="button button-primary" disabled={pending}>{pending ? 'Please wait…' : passkeyRegistration ? 'Create account with a passkey' : registering ? 'Create account' : 'Sign in'}</button>
       {!registering && <button type="button" className="button button-secondary" disabled={pending} onClick={() => authenticate({}, true)}>Sign in with a passkey</button>}

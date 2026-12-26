@@ -2,8 +2,8 @@
 import { Link, navigate } from '../navigation.jsx'
 import { formatPrice, products, salesforceProduct } from '../data/products.js'
 import { accountRequest } from '../services/accountApi.js'
-import { analyticsItem, trackEvent, trackSalesforceAction, trackSalesforceOrder } from '../services/analytics.js'
-import { AddressForm, AddressText, Feedback, useAddresses } from './Profile.jsx'
+import { analyticsItem, trackEvent, trackSalesforceAction, trackSalesforceOrder, trackChannelChoices, trackOrderStatus } from '../services/analytics.js'
+import { ChannelPreferences, AddressForm, AddressText, Feedback, useAddresses } from './Profile.jsx'
 
 const cartItems = cart => products.flatMap(product => cart[product.id] ? [{ ...product, quantity: cart[product.id] }] : [])
 const itemTotal = items => items.reduce((total, item) => total + Math.round(item.price * 100) * item.quantity, 0) / 100
@@ -60,13 +60,14 @@ export function Cart({ shopping }) {
   </CommercePage>
 }
 
-export function Checkout({ shopping }) {
+export function Checkout({ shopping, session }) {
   if (shopping.busy && !shopping.signedIn) return <CommercePage title="Checkout"><p role="status">Loading checkout…</p></CommercePage>
   if (!shopping.signedIn) return <CommercePage title="Checkout"><Link className="button button-primary" to="/login?next=checkout">Sign in to checkout</Link></CommercePage>
-  return <CheckoutForm shopping={shopping} />
+  return <CheckoutForm shopping={shopping} session={session} />
 }
 
-function CheckoutForm({ shopping }) {
+function CheckoutForm({ shopping, session }) {
+  const [preferences,setPreferences] = useState(() => ({optInEmail:session.account.optInEmail,optInWhatsApp:session.account.optInWhatsApp}))
   const items = cartItems(shopping.cart)
   const total = itemTotal(items)
   const { addresses, setAddresses, error: addressError } = useAddresses()
@@ -89,12 +90,15 @@ function CheckoutForm({ shopping }) {
     setPlacing(true)
     setError('')
     try {
-      const { order, created } = await accountRequest('orders/place', {
-        requestId: requestId.current, addressId, cart: shopping.cart, expectedTotal: Math.round(total * 100),
+      const { order, created, cartId } = await accountRequest('orders/place', {
+        ...preferences, requestId: requestId.current, addressId, cart: shopping.cart, expectedTotal: Math.round(total * 100),
       })
-      if (created) {
+      if (created === true) {
+        const account = {...session.account,...preferences}
+        session.setAccount(account)
+        await trackChannelChoices(account, session.account)
         shopping.clear()
-        trackSalesforceOrder(order)
+        trackSalesforceOrder(order, cartId)
         trackEvent('purchase', { transaction_id: order.id, currency: 'INR', value: order.total,
           items: order.items.map(item => ({ ...analyticsItem({ ...item, id: item.productId }), quantity: item.quantity })) })
       } else shopping.reload()
@@ -123,6 +127,7 @@ function CheckoutForm({ shopping }) {
         </section>
         <section className="commerce-panel">
           <h2>Order summary</h2><Items items={items} /><Totals total={total} />
+          <ChannelPreferences account={session.account} onChange={(key,value) => setPreferences(previous => ({...previous,[key]:value}))} />
           <p>No online payment is collected at checkout.</p>
           <button type="button" className="button button-primary" disabled={!addressId || placing || adding || shopping.busy} onClick={place}>{placing ? 'Placing order…' : 'Place Order'}</button>
         </section>
@@ -131,7 +136,7 @@ function CheckoutForm({ shopping }) {
 }
 
 const orderDate = order => new Date(order.createdAt).toLocaleString()
-const orderStatus = order => order.status === 'cancelled' ? 'Cancelled' : 'Placed'
+const nextStatus = { Confirmed:'Processing', Processing:'Shipped', Shipped:'Delivered' }
 
 export function Orders({ id }) {
   const [result, setResult] = useState(null)
@@ -146,17 +151,24 @@ export function Orders({ id }) {
     return () => { active = false }
   }, [id])
 
-  async function cancel() {
-    if (!window.confirm('Cancel this order?')) return
+  async function change(order, advance) {
+    if (!advance && !window.confirm('Cancel this order?')) return
     setPending(true)
     setError('')
     try {
-      setResult(await accountRequest('orders/cancel', { id }))
-      trackSalesforceAction('Order Cancelled')
+      const response = await accountRequest(advance ? 'orders/advance' : 'orders/cancel', { id:order.id,status:order.status })
+      setResult(current => id ? response : {orders:current.orders.map(item => item.id === order.id ? response.order : item)})
+      trackOrderStatus(response.order,response.order.status)
     } catch (error) { setError(error.message) }
     finally { setPending(false) }
   }
 
+  function controls(order) {
+    return <div className="commerce-actions">
+      {nextStatus[order.status] && <button className="button button-secondary" disabled={pending} onClick={() => change(order,true)}>Demo: Mark {nextStatus[order.status]}</button>}
+      {['Confirmed','Processing'].includes(order.status) && <button className="button button-secondary" disabled={pending} onClick={() => change(order,false)}>Cancel order</button>}
+    </div>
+  }
   const order = result?.order
   return <CommercePage title={id ? 'Order details' : 'My Orders'} action={<Link className="button button-secondary" to={id ? '/orders' : '/account'}>{id ? 'My Orders' : 'My Profile'}</Link>}>
     <Feedback error={error} />
@@ -166,7 +178,7 @@ export function Orders({ id }) {
     {result?.orders?.length > 0 && <section className="commerce-panel">
       <ul className="commerce-items">{result.orders.map(order => <li key={order.id} className="commerce-item">
         <div><Link to={'/orders/' + order.id}>Order {order.id}</Link><p>{orderDate(order)} · {order.items.reduce((sum, item) => sum + item.quantity, 0)} items</p></div>
-        <div><strong>{formatPrice(order.total)}</strong><p>{orderStatus(order)}</p></div>
+        <div><strong>{formatPrice(order.total)}</strong><p>{order.status}</p>{controls(order)}</div>
       </li>)}</ul>
     </section>}
     {order && <div className="commerce-grid">
@@ -175,9 +187,9 @@ export function Orders({ id }) {
         <h2>Order tracking</h2>
         <p className="commerce-order-id"><strong>Order ID</strong><br />{order.id}</p>
         <p>{orderDate(order)}</p>
-        <p role="status"><strong>{orderStatus(order)}</strong></p>
+        <p role="status"><strong>{order.status}</strong></p>
         <h3>Delivery address</h3><AddressText address={order.address} />
-        {order.status === 'placed' && <button className="button button-secondary" type="button" disabled={pending} onClick={cancel}>{pending ? 'Cancelling…' : 'Cancel order'}</button>}
+        {controls(order)}
       </section>
     </div>}
   </CommercePage>

@@ -122,7 +122,7 @@ for (const [category,names] of Object.entries(expected)) {
 const contract = records.map(r=>[r.developerName,r.category,r.externalDataTranFields.map(f=>
   [f.developerName,f.dataType,f.isDataRequired,f.primaryIndexOrder])])
 assert.equal(createHash('sha256').update(JSON.stringify(contract)).digest('hex'),
-  '4404458e5b1100c80e85087ed94de5b1fbaf3e7e3c1d4552d914ea2fdaf455dd')
+  '5a0508208c5ead846bc487c493de9f1020e194e7062afd0c013b2dd293aa10a4')
 assert.equal(new Set(records.map(r => r.developerName)).size, 13)
 for (const r of records) {
   const fields = r.externalDataTranFields

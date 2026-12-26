@@ -24,12 +24,12 @@ function checkPassword(password, hash) {
   return version === 'argon2id-v19-m19456-t2-p1'
     && crypto.subtle.timingSafeEqual(passwordKey(password, hexToBytes(salt)), hexToBytes(expected))
 }
-const safeOrder = row => ({ id: row.id, status: row.status, createdAt: row.created_at,
+const safeOrder = row => ({ id: row.id, status: row.status === 'cancelled' ? 'Cancelled' : row.fulfillment, createdAt: row.created_at,
   total: row.total_paise / 100, items: JSON.parse(row.items), address: JSON.parse(row.address) })
 
 export function accountDetails(row) {
   return { name: row.name, email: row.email, firstName: row.first_name, lastName: row.last_name,
-    phone: row.phone, marketing: Boolean(row.marketing), passwordEnabled: Boolean(row.password_enabled) }
+    phone: row.phone, marketing: Boolean(row.marketing), optInEmail: Boolean(row.marketing), optInWhatsApp: Boolean(row.whatsapp), passwordEnabled: Boolean(row.password_enabled) }
 }
 
 export async function commerceRequest(route, method, body, request, db, { reply, session, currentAccount, allowAttempt }) {
@@ -65,7 +65,7 @@ export async function commerceRequest(route, method, body, request, db, { reply,
     const active = await session(db, id)
     try {
       await db.batch([
-        db.prepare('INSERT INTO accounts (id,name,email,first_name,last_name,phone) VALUES (?,?,?,?,?,?)').bind(id,name,p.email,p.firstName,p.lastName,p.phone),
+        db.prepare('INSERT INTO accounts (id,name,email,first_name,last_name,phone,marketing,whatsapp) VALUES (?,?,?,?,?,?,?,?)').bind(id,name,p.email,p.firstName,p.lastName,p.phone,Number(body.optInEmail === true),Number(body.optInWhatsApp === true)),
         db.prepare('INSERT INTO password_credentials (account_id,email,password_hash) VALUES (?,?,?)').bind(id,p.email,hash),
         active.statement,
       ])
@@ -73,7 +73,7 @@ export async function commerceRequest(route, method, body, request, db, { reply,
       if (await db.prepare('SELECT account_id FROM password_credentials WHERE email=?').bind(p.email).first()) return error('An account already uses that email.',409)
       throw cause
     }
-    return reply({ account: { ...p, name, marketing:false, passwordEnabled:true } }, 201, { 'Set-Cookie': active.header })
+    return reply({ account: { ...p, name, marketing:body.optInEmail === true, optInEmail:body.optInEmail === true, optInWhatsApp:body.optInWhatsApp === true, passwordEnabled:true } }, 201, { 'Set-Cookie': active.header })
   }
 
   const account = await currentAccount(request, db)
@@ -89,17 +89,17 @@ export async function commerceRequest(route, method, body, request, db, { reply,
     }
     if (p.email !== account.email.toLowerCase() && await db.prepare('SELECT id FROM accounts WHERE lower(email)=? AND id<>?').bind(p.email,id).first()) return error('That email is already in use.',409)
     const name = p.firstName + ' ' + p.lastName
-    const marketing = body.marketing === true
+    const marketing = body.optInEmail ?? body.marketing ?? Boolean(account.marketing)
     try {
       await db.batch([
-        db.prepare('UPDATE accounts SET name=?,email=?,first_name=?,last_name=?,phone=?,marketing=? WHERE id=?').bind(name,p.email,p.firstName,p.lastName,p.phone,Number(marketing),id),
+        db.prepare('UPDATE accounts SET name=?,email=?,first_name=?,last_name=?,phone=?,marketing=?,whatsapp=? WHERE id=?').bind(name,p.email,p.firstName,p.lastName,p.phone,Number(marketing === true),Number(body.optInWhatsApp ?? account.whatsapp),id),
         db.prepare('UPDATE password_credentials SET email=? WHERE account_id=?').bind(p.email,id),
       ])
     } catch (cause) {
       if (await db.prepare('SELECT account_id FROM password_credentials WHERE email=? AND account_id<>?').bind(p.email,id).first()) return error('That email is already in use.',409)
       throw cause
     }
-    return reply({ account:{...p,name,marketing,passwordEnabled:!!credential} })
+    return reply({ account:{...p,name,marketing,optInEmail:marketing,optInWhatsApp:Boolean(body.optInWhatsApp ?? account.whatsapp),passwordEnabled:!!credential} })
   }
 
   if (route === 'password/change') {
@@ -178,10 +178,10 @@ export async function commerceRequest(route, method, body, request, db, { reply,
     const {productId,quantity}=body
     if (!catalogue.has(productId) || !Number.isInteger(quantity) || quantity<0 || quantity>99) return error('Choose a valid product quantity.')
     const path='$."'+productId+'"'
-    const row=await db.prepare(`INSERT INTO customer_carts(account_id,items,revision) VALUES(?,CASE WHEN ?>0 THEN json_set('{}',?,?) ELSE '{}' END,?)
-      ON CONFLICT(account_id) DO UPDATE SET items=CASE WHEN ?>0 THEN json_set(items,?,?) ELSE json_remove(items,?) END, revision=excluded.revision RETURNING items`)
-      .bind(id,quantity,path,quantity,crypto.randomUUID(),quantity,path,quantity,path).first()
-    return reply({cart:JSON.parse(row.items)})
+    const row=await db.prepare(`INSERT INTO customer_carts(account_id,cart_id,items,revision) VALUES(?,?,CASE WHEN ?>0 THEN json_set('{}',?,?) ELSE '{}' END,?)
+      ON CONFLICT(account_id) DO UPDATE SET items=CASE WHEN ?>0 THEN json_set(items,?,?) ELSE json_remove(items,?) END, cart_id=COALESCE(customer_carts.cart_id,excluded.cart_id), revision=excluded.revision RETURNING items,cart_id`)
+      .bind(id,crypto.randomUUID(),quantity,path,quantity,crypto.randomUUID(),quantity,path,quantity,path).first()
+    return reply({cart:JSON.parse(row.items),cartId:row.cart_id})
   }
   if (route === 'orders' && method === 'GET') {
     const {results}=await db.prepare('SELECT * FROM orders WHERE account_id=? ORDER BY created_at DESC, rowid DESC').bind(id).all()
@@ -191,8 +191,15 @@ export async function commerceRequest(route, method, body, request, db, { reply,
     const row=await db.prepare('SELECT * FROM orders WHERE account_id=? AND id=?').bind(id,route.slice(7)).first()
     return row ? reply({order:safeOrder(row)}) : error('Order not found.',404)
   }
+  if (route === 'orders/advance') {
+    const next = new Map([['Confirmed','Processing'],['Processing','Shipped'],['Shipped','Delivered']]).get(body.status)
+    if (!next) return error('This order cannot advance.',409)
+    const row = await db.prepare("UPDATE orders SET fulfillment=? WHERE id=? AND account_id=? AND status='placed' AND fulfillment=? RETURNING *")
+      .bind(next,field(body.id,36),id,body.status).first()
+    return row ? reply({order:safeOrder(row)}) : error('Order status changed. Refresh your orders.',409)
+  }
   if (route === 'orders/cancel') {
-    const row=await db.prepare("UPDATE orders SET status='cancelled' WHERE id=? AND account_id=? AND status='placed' RETURNING *").bind(field(body.id,36),id).first()
+    const row=await db.prepare("UPDATE orders SET status='cancelled' WHERE id=? AND account_id=? AND status='placed' AND fulfillment IN ('Confirmed','Processing') RETURNING *").bind(field(body.id,36),id).first()
     return row ? reply({order:safeOrder(row)}) : error('This order cannot be cancelled.',409)
   }
   if (route === 'orders/place') {
@@ -203,7 +210,9 @@ export async function commerceRequest(route, method, body, request, db, { reply,
     const addressId=field(body.addressId,36)
     const address=await db.prepare('SELECT details FROM addresses WHERE id=? AND account_id=?').bind(addressId,id).first()
     if (!address) return error('Select a saved delivery address.')
-    const cart=await db.prepare('SELECT items, revision FROM customer_carts WHERE account_id=?').bind(id).first()
+    // Assign an identifier on first checkout for carts created before the migration.
+    const cart=await db.prepare('UPDATE customer_carts SET cart_id=COALESCE(cart_id,?) WHERE account_id=? RETURNING items,revision,cart_id')
+      .bind(crypto.randomUUID(),id).first()
     const items=Object.entries(JSON.parse(cart?.items ?? '{}')).flatMap(([productId,quantity])=>{
       const product=catalogue.get(productId)
       return product ? [{productId,quantity,name:product.name,price:product.price}] : []
@@ -214,13 +223,15 @@ export async function commerceRequest(route, method, body, request, db, { reply,
     const total=items.reduce((sum,item)=>sum+Math.round(item.price*100)*item.quantity,0)
     if (body.expectedTotal !== total) return error('The order total changed. Reload checkout to review it.',409)
     const [order]=await db.batch([
-      db.prepare(`INSERT INTO orders SELECT ?,?,?,?,addresses.details,?,'placed',? FROM customer_carts JOIN addresses ON addresses.account_id=customer_carts.account_id
+      db.prepare(`INSERT INTO orders (id,account_id,request_id,items,address,total_paise,status,created_at) SELECT ?,?,?,?,addresses.details,?,'placed',? FROM customer_carts JOIN addresses ON addresses.account_id=customer_carts.account_id
        WHERE customer_carts.account_id=? AND revision=? AND addresses.id=? AND addresses.details=? ON CONFLICT DO NOTHING RETURNING *`)
         .bind(orderId,id,requestId,JSON.stringify(items),total,new Date().toISOString(),id,cart.revision,addressId,address.details),
-      db.prepare("UPDATE customer_carts SET items='{}', revision=? WHERE account_id=? AND revision=? AND EXISTS(SELECT 1 FROM orders WHERE id=? AND account_id=?)")
+      db.prepare("UPDATE customer_carts SET items='{}', cart_id=NULL, revision=? WHERE account_id=? AND revision=? AND EXISTS(SELECT 1 FROM orders WHERE id=? AND account_id=?)")
         .bind(crypto.randomUUID(),id,cart.revision,orderId,id),
+      db.prepare("UPDATE accounts SET marketing=COALESCE(?,marketing),whatsapp=COALESCE(?,whatsapp) WHERE id=? AND EXISTS(SELECT 1 FROM orders WHERE id=? AND account_id=?)")
+        .bind(typeof body.optInEmail === "boolean" ? Number(body.optInEmail) : null, typeof body.optInWhatsApp === "boolean" ? Number(body.optInWhatsApp) : null,id,orderId,id),
     ])
-    if (order.results[0]) return reply({order:safeOrder(order.results[0]),created:true},201)
+    if (order.results[0]) return reply({order:safeOrder(order.results[0]),cartId:cart.cart_id,created:true},201)
     const duplicate=await db.prepare('SELECT * FROM orders WHERE account_id=? AND request_id=?').bind(id,requestId).first()
     return duplicate ? reply({order:safeOrder(duplicate),created:false}) : error('Your cart or delivery address changed. Review checkout and retry.',409)
   }
